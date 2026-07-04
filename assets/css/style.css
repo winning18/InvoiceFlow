@@ -1,0 +1,453 @@
+/* ============================================================
+   InvoiceFlow — Global Stylesheet
+   File: InvoiceFlow/assets/css/style.css
+   ============================================================ */
+
+:root {
+    --sidebar-width:  260px;
+    --sidebar-bg:     linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+    --topbar-height:  64px;
+    --transition:     0.2s ease;
+    --font:           'Inter', sans-serif;
+    --body-bg:        #f4f6fc;
+    --card-radius:    1rem;
+}
+
+.pdrop-item:hover { background: #f5f3ff; }
+.product-search-input:focus {
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102,126,234,.15);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+    height: 100%;
+}
+
+body {
+    font-family: var(--font);
+    background:  var(--body-bg);
+    color:       #1a1d2e;
+    overflow-x:  hidden;
+    margin:      0;
+}
+
+#lineItemsCard { overflow: visible; }
+#lineItems,
+.table-responsive,
+#itemsTable { overflow: visible !important; }
+
+/* ── App Layout ───────────────────────────────────────────── */
+#appWrapper {
+    min-height:     100vh;
+    display:        flex !important;
+    flex-direction: row !important;
+}
+
+/* ── Sidebar — Desktop ────────────────────────────────────── */
+.sidebar {
+    width:        var(--sidebar-width);
+    height:       100vh;
+    min-height:   100vh;
+    background:   linear-gradient(180deg, #667eea 0%, #764ba2 100%) !important;
+    position:     sticky;
+    top:          0;
+    overflow-y:   auto;
+    flex-shrink:  0;
+    z-index:      1030;
+    transition:   transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ── Sidebar Text & Links ─────────────────────────────────── */
+.sidebar,
+.sidebar .nav-link,
+.sidebar .sidebar-brand span,
+.sidebar .sidebar-section-label span {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.sidebar .nav-link {
+    display:       flex;
+    align-items:   center;
+    gap:           0.6rem;
+    padding:       0.6rem 0.9rem;
+    border-radius: 10px;
+    font-size:     0.875rem;
+    font-weight:   500;
+    transition:    all var(--transition);
+}
+
+.sidebar .nav-link:hover,
+.sidebar .nav-link.active {
+    background: rgba(255, 255, 255, 0.18) !important;
+    color:      #fff !important;
+    transform:  translateX(4px);
+}
+
+.sidebar .nav-icon {
+    width:       22px;
+    text-align:  center;
+    flex-shrink: 0;
+    font-size:   1rem;
+}
+
+.sidebar .nav-text { flex: 1; }
+
+.sidebar-divider {
+    border-color: rgba(255, 255, 255, 0.15);
+    margin:       0;
+}
+
+.sidebar-section-label span {
+    font-size:      0.65rem;
+    font-weight:    700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color:          rgba(255, 255, 255, 0.35);
+}
+
+/* ── Main Wrapper ─────────────────────────────────────────── */
+.main-wrapper {
+    flex:           1;
+    min-width:      0;
+    background:     #f4f6fc;
+    display:        flex;
+    flex-direction: column;
+    /* removed min-height:100vh — fixes iPad extra scroll */
+}
+
+/* ── Top Navbar ───────────────────────────────────────────── */
+.topbar {
+    height:        var(--topbar-height);
+    background:    #fff;
+    border-bottom: 1px solid #e9ecef;
+    position:      sticky;
+    top:           0;
+    z-index:       1020;
+    flex-shrink:   0;
+}
+
+.topbar h6 { font-size: 0.9rem; }
+.topbar p  { font-size: 0.72rem; }
+
+/* ── Content Area ─────────────────────────────────────────── */
+.content-area {
+    flex:        1;
+    padding-top: 1.5rem !important;
+}
+
+/* ── Stat Cards ───────────────────────────────────────────── */
+.stat-card {
+    transition: transform var(--transition), box-shadow var(--transition);
+    cursor:     default;
+}
+.stat-card:hover {
+    transform:  translateY(-4px);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.10) !important;
+}
+.stat-card .fa-solid {
+    font-size: 0.75rem;
+    opacity:   0.7;
+}
+
+/* ── General Cards ────────────────────────────────────────── */
+.card {
+    border-radius: var(--card-radius);
+    transition:    box-shadow var(--transition);
+}
+
+/* ── Tables ───────────────────────────────────────────────── */
+.table th {
+    font-size:      0.72rem;
+    letter-spacing: 0.05em;
+    white-space:    nowrap;
+}
+.table-hover tbody tr:hover {
+    background-color: rgba(102,126,234,0.04);
+}
+
+/* ── Buttons ──────────────────────────────────────────────── */
+.btn { font-weight: 500; }
+
+.btn-primary {
+    background:   linear-gradient(135deg, #667eea, #764ba2);
+    border-color: transparent;
+}
+.btn-primary:hover,
+.btn-primary:focus {
+    background:   linear-gradient(135deg, #5a6fd6, #6a3f9e);
+    border-color: transparent;
+}
+
+/* ── Footer ───────────────────────────────────────────────── */
+.footer {
+    border-top:  1px solid #e9ecef;
+    background:  #fff;
+    flex-shrink: 0;
+}
+
+/* ── Badges ───────────────────────────────────────────────── */
+.badge { font-weight: 500; }
+
+@keyframes badgePulse {
+    0%, 100% { transform: translate(-50%,-50%) scale(1); }
+    50%       { transform: translate(-50%,-50%) scale(1.2); }
+}
+.badge.bg-danger {
+    animation: badgePulse 2s ease-in-out infinite;
+}
+
+/* ── Dropdown polish ──────────────────────────────────────── */
+.dropdown-menu { font-size: 0.875rem; }
+.dropdown-item {
+    border-radius: 6px;
+    margin:        2px 6px;
+    width:         auto;
+    transition:    background 0.15s;
+}
+
+/* ── Utility ──────────────────────────────────────────────── */
+.x-small        { font-size: 0.72rem; }
+.cursor-pointer { cursor: pointer; }
+
+/* ══════════════════════════════════════════════════════════
+   DARK MODE — Improved readability
+   ══════════════════════════════════════════════════════════ */
+
+[data-bs-theme="dark"] {
+    color-scheme: dark;
+}
+
+[data-bs-theme="dark"] body {
+    background-color: #111827 !important;
+    color:            #e5e7eb !important;
+}
+
+/* Cards */
+[data-bs-theme="dark"] .card {
+    background-color: #1f2937 !important;
+    border-color:     #374151 !important;
+    color:            #e5e7eb !important;
+}
+
+/* Topbar */
+[data-bs-theme="dark"] .topbar {
+    background-color: #1f2937 !important;
+    border-color:     #374151 !important;
+}
+[data-bs-theme="dark"] .topbar h6,
+[data-bs-theme="dark"] .topbar .text-dark {
+    color: #f3f4f6 !important;
+}
+[data-bs-theme="dark"] .topbar .text-muted {
+    color: #9ca3af !important;
+}
+
+/* Footer */
+[data-bs-theme="dark"] .footer {
+    background-color: #1f2937 !important;
+    border-color:     #374151 !important;
+    color:            #9ca3af !important;
+}
+
+/* Main wrapper */
+[data-bs-theme="dark"] .main-wrapper {
+    background: #111827 !important;
+}
+
+/* ── Form controls — readable in dark mode ────────────────── */
+[data-bs-theme="dark"] .form-control,
+[data-bs-theme="dark"] .form-select,
+[data-bs-theme="dark"] .input-group-text {
+    background-color: #374151 !important;
+    border-color:     #4b5563 !important;
+    color:            #f3f4f6 !important;
+}
+
+[data-bs-theme="dark"] .form-control::placeholder {
+    color: #9ca3af !important;
+}
+
+[data-bs-theme="dark"] .form-control:focus,
+[data-bs-theme="dark"] .form-select:focus {
+    background-color: #374151 !important;
+    border-color:     #667eea !important;
+    color:            #f3f4f6 !important;
+    box-shadow:       0 0 0 3px rgba(102,126,234,0.25) !important;
+}
+
+/* Date inputs */
+[data-bs-theme="dark"] input[type="date"],
+[data-bs-theme="dark"] input[type="time"],
+[data-bs-theme="dark"] input[type="datetime-local"] {
+    background-color: #374151 !important;
+    border-color:     #4b5563 !important;
+    color:            #f3f4f6 !important;
+    color-scheme:     dark;
+}
+
+/* Select dropdowns */
+[data-bs-theme="dark"] select.form-select option {
+    background-color: #1f2937;
+    color:            #f3f4f6;
+}
+
+/* ── Tables ───────────────────────────────────────────────── */
+[data-bs-theme="dark"] .table {
+    color:        #e5e7eb !important;
+    border-color: #374151 !important;
+}
+[data-bs-theme="dark"] .table th {
+    color:            #d1d5db !important;
+    border-color:     #374151 !important;
+    background-color: #1f2937 !important;
+}
+[data-bs-theme="dark"] .table td {
+    border-color: #374151 !important;
+}
+[data-bs-theme="dark"] .table-light {
+    --bs-table-bg:    #283548;
+    --bs-table-color: #e5e7eb;
+}
+[data-bs-theme="dark"] .table-hover tbody tr:hover {
+    background-color: rgba(102,126,234,0.08) !important;
+}
+
+/* ── Text ─────────────────────────────────────────────────── */
+[data-bs-theme="dark"] .text-dark   { color: #f3f4f6 !important; }
+[data-bs-theme="dark"] .text-muted  { color: #9ca3af !important; }
+[data-bs-theme="dark"] h1, [data-bs-theme="dark"] h2,
+[data-bs-theme="dark"] h3, [data-bs-theme="dark"] h4,
+[data-bs-theme="dark"] h5, [data-bs-theme="dark"] h6 {
+    color: #f3f4f6 !important;
+}
+[data-bs-theme="dark"] p,
+[data-bs-theme="dark"] span,
+[data-bs-theme="dark"] label,
+[data-bs-theme="dark"] td,
+[data-bs-theme="dark"] li {
+    color: #e5e7eb;
+}
+
+/* ── Buttons in dark mode ─────────────────────────────────── */
+[data-bs-theme="dark"] .btn-light {
+    background-color: #374151 !important;
+    border-color:     #4b5563 !important;
+    color:            #f3f4f6 !important;
+}
+[data-bs-theme="dark"] .btn-light:hover {
+    background-color: #4b5563 !important;
+}
+
+/* ── Dropdowns ────────────────────────────────────────────── */
+[data-bs-theme="dark"] .dropdown-menu {
+    background-color: #1f2937 !important;
+    border-color:     #374151 !important;
+}
+[data-bs-theme="dark"] .dropdown-item {
+    color: #e5e7eb !important;
+}
+[data-bs-theme="dark"] .dropdown-item:hover {
+    background-color: #374151 !important;
+    color:            #fff !important;
+}
+[data-bs-theme="dark"] .dropdown-header {
+    color: #9ca3af !important;
+}
+[data-bs-theme="dark"] .dropdown-divider {
+    border-color: #374151 !important;
+}
+
+/* ── Modals ───────────────────────────────────────────────── */
+[data-bs-theme="dark"] .modal-content {
+    background-color: #1f2937 !important;
+    border-color:     #374151 !important;
+    color:            #e5e7eb !important;
+}
+[data-bs-theme="dark"] .modal-header,
+[data-bs-theme="dark"] .modal-footer {
+    border-color: #374151 !important;
+}
+
+/* ── Alerts ───────────────────────────────────────────────── */
+[data-bs-theme="dark"] .alert {
+    border-color: #374151 !important;
+}
+
+/* ── Badges ───────────────────────────────────────────────── */
+[data-bs-theme="dark"] .badge.bg-light {
+    background-color: #374151 !important;
+    color:            #f3f4f6 !important;
+}
+
+/* ── Border & background utilities ───────────────────────── */
+[data-bs-theme="dark"] .bg-light,
+[data-bs-theme="dark"] .bg-white {
+    background-color: #1f2937 !important;
+}
+[data-bs-theme="dark"] .border,
+[data-bs-theme="dark"] .border-bottom,
+[data-bs-theme="dark"] .border-top {
+    border-color: #374151 !important;
+}
+
+/* ── Invoice paper in dark mode ───────────────────────────── */
+[data-bs-theme="dark"] .invoice-paper {
+    background:   #1f2937 !important;
+    border-color: #374151 !important;
+}
+[data-bs-theme="dark"] .inv-address,
+[data-bs-theme="dark"] .inv-section-label {
+    color: #9ca3af !important;
+}
+
+/* ══════════════════════════════════════════════════════════
+   MOBILE & TABLET
+   ══════════════════════════════════════════════════════════ */
+
+/* ── Sidebar mobile ───────────────────────────────────────── */
+@media (max-width: 991.98px) {
+    #appWrapper {
+        flex-direction: column !important;
+    }
+
+    .sidebar {
+        position:   fixed !important;
+        top:        0 !important;
+        left:       0 !important;
+        height:     100vh !important;
+        width:      260px !important;
+        z-index:    1040 !important;
+        transform:  translateX(-100%) !important;
+        transition: transform 0.28s cubic-bezier(0.4,0,0.2,1) !important;
+        box-shadow: none;
+        min-height: unset !important;
+    }
+
+    .sidebar.sidebar-open {
+        transform:  translateX(0) !important;
+        box-shadow: 4px 0 24px rgba(0,0,0,0.25) !important;
+    }
+
+    .main-wrapper {
+        width:       100% !important;
+        margin-left: 0 !important;
+        min-width:   0 !important;
+    }
+}
+
+/* ── iPad extra scroll fix ────────────────────────────────── */
+@media (min-width: 768px) and (max-width: 1024px) {
+    #appWrapper {
+        min-height: 100vh;
+        height:     auto;
+    }
+    .main-wrapper {
+        min-height: unset;
+        height:     auto;
+    }
+    .content-area {
+        min-height: unset;
+    }
+}

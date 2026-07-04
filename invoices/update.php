@@ -1,0 +1,155 @@
+<?php
+/**
+ * InvoiceFlow - Update Invoice
+ * File: InvoiceFlow/invoices/update.php
+ */
+require_once __DIR__ . '/../config/app.php';
+requireLogin();
+
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
+
+
+header('Content-Type: application/json');
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    echo json_encode(['success' => false, 'message' => 'Invalid request.']);
+    exit;
+}
+
+if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
+    echo json_encode(['success' => false, 'message' => 'Security token invalid.']);
+    exit;
+}
+
+$invoiceId     = (int)   ($_POST['invoice_id']    ?? 0);
+$customerId    = (int)   ($_POST['customer_id']   ?? 0);
+$invoiceNumber = trim(   $_POST['invoice_number'] ?? '');
+$issueDate     = trim(   $_POST['issue_date']     ?? '');
+$dueDate       = trim(   $_POST['due_date']       ?? '');
+$status        = trim(   $_POST['status']         ?? 'draft');
+$notes         = trim(   $_POST['notes']          ?? '');
+$terms         = trim(   $_POST['terms']          ?? '');
+$subtotal      = (float) ($_POST['subtotal']      ?? 0);
+$taxAmount     = (float) ($_POST['tax_amount']    ?? 0);
+$discountCalc  = (float) ($_POST['discount_calc'] ?? 0);
+$total         = (float) ($_POST['total']         ?? 0);
+$items         = $_POST['items'] ?? [];
+
+if ($invoiceId <= 0 || $customerId <= 0 || $invoiceNumber === '' || empty($items)) {
+    echo json_encode(['success' => false, 'message' => 'Missing required fields.']);
+    exit;
+}
+
+// ── Validate + clean line items ───────────────────────────────
+$cleanItems = [];
+foreach ($items as $item) {
+    $productId   = (int)   ($item['product_id'] ?? 0);
+    $description = trim(   $item['description'] ?? '');
+    $unitPrice   = (float) ($item['unit_price'] ?? 0);
+    $quantity    = (float) ($item['quantity']   ?? 0);
+    $taxRate     = (float) ($item['tax_rate']   ?? 0);
+    $amount      = (float) ($item['amount']     ?? 0);
+    if ($productId <= 0 || $quantity <= 0) continue;
+$cleanItems[] = compact('productId','description','unitPrice','quantity','amount');}
+
+if (empty($cleanItems)) {
+    echo json_encode(['success' => false, 'message' => 'No valid line items found.']);
+    exit;
+}
+
+$db = Database::getInstance();
+
+try {
+    // Check invoice exists + not paid/cancelled
+    $invCheck = $db->prepare("SELECT id, status FROM invoices WHERE id = :id");
+    $invCheck->execute([':id' => $invoiceId]);
+    $row = $invCheck->fetch();
+
+    if (!$row) {
+        echo json_encode(['success' => false, 'message' => 'Invoice not found.']);
+        exit;
+    }
+
+    if (in_array($row['status'], ['paid', 'cancelled'])) {
+        echo json_encode(['success' => false, 'message' => 'Paid or cancelled invoices cannot be edited.']);
+        exit;
+    }
+
+    // Check invoice number uniqueness (exclude self)
+    $numCheck = $db->prepare("SELECT id FROM invoices WHERE invoice_number = :num AND id != :id");
+    $numCheck->execute([':num' => $invoiceNumber, ':id' => $invoiceId]);
+    if ($numCheck->fetch()) {
+        echo json_encode(['success' => false, 'message' => "Invoice number '{$invoiceNumber}' already exists."]);
+        exit;
+    }
+
+    $db->beginTransaction();
+
+    // ── Update invoice ────────────────────────────────────────
+    $db->prepare("
+        UPDATE invoices SET
+            customer_id      = :customer_id,
+            invoice_number   = :invoice_number,
+            issue_date       = :issue_date,
+            due_date         = :due_date,
+            status           = :status,
+            subtotal         = :subtotal,
+            tax_amount       = :tax_amount,
+            discount_amount  = :discount_amount,
+            total            = :total,
+            balance_due      = :balance_due,
+            notes            = :notes,
+            terms            = :terms
+        WHERE id = :id
+    ")->execute([
+        ':customer_id'     => $customerId,
+        ':invoice_number'  => $invoiceNumber,
+        ':issue_date'      => $issueDate,
+        ':due_date'        => $dueDate,
+        ':status'          => $status,
+        ':subtotal'        => round($subtotal,     2),
+        ':tax_amount'      => round($taxAmount,    2),
+        ':discount_amount' => round($discountCalc, 2),
+        ':total'           => round($total,        2),
+        ':balance_due'     => round($total,        2),
+        ':notes'           => $notes ?: null,
+        ':terms'           => $terms ?: null,
+        ':id'              => $invoiceId,
+    ]);
+
+    // ── Delete old items + re-insert ──────────────────────────
+    $db->prepare("DELETE FROM invoice_items WHERE invoice_id = :id")
+       ->execute([':id' => $invoiceId]);
+
+    $itemStmt = $db->prepare("
+    INSERT INTO invoice_items
+        (invoice_id, product_id, description, quantity, unit_price, total)
+    VALUES
+        (:invoice_id, :product_id, :description, :quantity, :unit_price, :total)
+");
+
+foreach ($cleanItems as $item) {
+    $itemStmt->execute([
+        ':invoice_id'  => $invoiceId,
+        ':product_id'  => $item['productId'],
+        ':description' => $item['description'] ?: '',
+        ':quantity'    => $item['quantity'],
+        ':unit_price'  => round($item['unitPrice'], 2),
+        ':total'       => round($item['amount'],    2),
+    ]);
+}
+
+    $db->commit();
+
+    echo json_encode([
+        'success'    => true,
+        'invoice_id' => $invoiceId,
+        'message'    => "Invoice {$invoiceNumber} updated successfully.",
+    ]);
+
+} catch (PDOException $e) {
+    $db->rollBack();
+    error_log('[InvoiceFlow][Update Invoice] ' . $e->getMessage());
+    echo json_encode(['success' => false, 'message' => 'Database error. Please try again.']);
+}
