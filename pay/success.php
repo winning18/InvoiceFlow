@@ -14,15 +14,19 @@ $payment = null;
 
 if ($token) {
     $s = $db->prepare("
-        SELECT i.*, c.name AS customer_name,
-               s.business_name, s.logo, s.email AS biz_email
+        SELECT i.*, c.name AS customer_name
         FROM invoices i
         JOIN customers c ON c.id = i.customer_id
-        LEFT JOIN settings s ON 1=1
         WHERE i.payment_token = ? LIMIT 1
     ");
     $s->execute([$token]);
     $inv = $s->fetch();
+    if ($inv) {
+        $invAccountId         = (int) $inv['account_id'];
+        $inv['business_name'] = getSetting('business_name', APP_NAME, $invAccountId);
+        $inv['logo']          = getSetting('business_logo', '', $invAccountId);
+        $inv['biz_email']     = getSetting('business_email', '', $invAccountId);
+    }
 }
 
 if ($reference) {

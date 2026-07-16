@@ -80,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (!$mePwd) {
             setFlash('danger','User not found.');
-            redirect('/auth/login.php');
+            redirect('/index.php');
         }
 
         // If NOT in forced-first-login mode, require current password check
@@ -132,8 +132,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/users/profile.php');
     }
 
-    $exists = $db->prepare("SELECT id FROM users WHERE email=:e AND id!=:id");
-    $exists->execute([':e'=>$email,':id'=>$userId]);
+    $exists = $db->prepare("SELECT id FROM users WHERE email=:e AND id!=:id AND account_id=:aid");
+    $exists->execute([':e'=>$email,':id'=>$userId,':aid'=>(int)$_SESSION['account_id']]);
     if ($exists->fetch()) {
         setFlash('danger','That email is already in use.');
         redirect('/users/profile.php');

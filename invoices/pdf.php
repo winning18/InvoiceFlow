@@ -7,6 +7,7 @@
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/payment_token.php';
+require_once __DIR__ . '/../includes/pdf_fonts.php';
 
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -19,7 +20,8 @@ if ($invoiceId <= 0) {
     redirect('/invoices/index.php');
 }
 
-$db   = Database::getInstance();
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 $stmt = $db->prepare("
     SELECT i.*,
            c.name    AS customer_name,
@@ -33,9 +35,9 @@ $stmt = $db->prepare("
            c.country AS customer_country
     FROM invoices i
     JOIN customers c ON c.id = i.customer_id
-    WHERE i.id = :id
+    WHERE i.id = :id AND i.account_id = :aid
 ");
-$stmt->execute([':id' => $invoiceId]);
+$stmt->execute([':id' => $invoiceId, ':aid' => $accountId]);
 $inv = $stmt->fetch();
 
 if (!$inv) {
@@ -53,32 +55,13 @@ $items = $db->prepare("
 $items->execute([':id' => $invoiceId]);
 $lineItems = $items->fetchAll();
 
-// Logo base64
-$logoHtml  = '';
-$logoPaths = [
-    __DIR__ . '/../public/img/logo.png',
-    __DIR__ . '/../public/img/logo.jpg',
-    __DIR__ . '/../public/img/logo.svg',
-];
-foreach ($logoPaths as $path) {
-    if (file_exists($path)) {
-        $mime     = mime_content_type($path);
-        $data     = base64_encode(file_get_contents($path));
-        $logoHtml = '<img src="data:' . $mime . ';base64,' . $data
-                  . '" style="max-height:60px;max-width:180px;">';
-        break;
-    }
-}
+// Logo is built from the account's uploaded business_logo setting inside
+// pdf_template.php itself (it needs $bizLogo, which is pulled from
+// getSetting() there) — nothing to precompute here.
 
-$statusColors = [
-    'draft'     => ['bg' => '#f1f5f9', 'text' => '#475569'],
-    'sent'      => ['bg' => '#dbeafe', 'text' => '#1d4ed8'],
-    'paid'      => ['bg' => '#dcfce7', 'text' => '#15803d'],
-    'partial'   => ['bg' => '#cffafe', 'text' => '#0e7490'],
-    'overdue'   => ['bg' => '#fee2e2', 'text' => '#b91c1c'],
-    'cancelled' => ['bg' => '#f3f4f6', 'text' => '#6b7280'],
-];
-$sc = $statusColors[$inv['status']] ?? $statusColors['draft'];
+// See includes/functions.php's getStatusColor() for the single source of
+// truth shared across web + PDF, account + guest.
+$sc = getStatusColor($inv['status']);
 
 $custAddrLines = array_filter([
     $inv['customer_address'],
@@ -105,10 +88,15 @@ $html = ob_get_clean();
 
 $options = new Options();
 $options->set('isHtml5ParserEnabled',    true);
-$options->set('isRemoteEnabled',         true); // for QR code
-$options->set('defaultFont',             'Helvetica');
+$options->set('isRemoteEnabled',         true); // for QR code + base64 business logo
+$options->set('defaultFont',             'DejaVu Sans'); // fallback if Inter registration fails
 $options->set('dpi',                     150);
 $options->set('isFontSubsettingEnabled', true);
+// Apache's PHP inherits a TMPDIR it can't write to (owned by a different
+// user) — point Dompdf at a directory we know is writable, or embedded
+// images silently fail and get replaced with a broken-image placeholder.
+$options->setTempDir(__DIR__ . '/../storage/dompdf_tmp');
+registerPdfFonts($options); // makes the 'Inter' font-family available below
 
 $dompdf = new Dompdf($options);
 $dompdf->loadHtml($html, 'UTF-8');

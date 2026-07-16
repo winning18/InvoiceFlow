@@ -17,10 +17,11 @@ if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
 $paymentId = (int)($_POST['payment_id'] ?? 0);
 if ($paymentId <= 0) { echo json_encode(['success'=>false,'message'=>'Invalid payment.']); exit; }
 
-$db = Database::getInstance();
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
-$stmt = $db->prepare("SELECT * FROM payments WHERE id = :id");
-$stmt->execute([':id' => $paymentId]);
+$stmt = $db->prepare("SELECT * FROM payments WHERE id = :id AND account_id = :aid");
+$stmt->execute([':id' => $paymentId, ':aid' => $accountId]);
 $payment = $stmt->fetch();
 if (!$payment) { echo json_encode(['success'=>false,'message'=>'Payment not found.']); exit; }
 
@@ -36,8 +37,8 @@ try {
     $totalPaidStmt->execute([':id' => $invoiceId]);
     $totalPaid  = (float) $totalPaidStmt->fetchColumn();
 
-    $invStmt = $db->prepare("SELECT total, status FROM invoices WHERE id = :id");
-    $invStmt->execute([':id' => $invoiceId]);
+    $invStmt = $db->prepare("SELECT total, status FROM invoices WHERE id = :id AND account_id = :aid");
+    $invStmt->execute([':id' => $invoiceId, ':aid' => $accountId]);
     $inv = $invStmt->fetch();
 
     $newBalance = max(0, (float)$inv['total'] - $totalPaid);
@@ -57,13 +58,14 @@ try {
             status      = :status,
             paid_at     = CASE WHEN :status2 != 'paid' THEN NULL ELSE paid_at END,
             updated_at  = NOW()
-        WHERE id = :id
+        WHERE id = :id AND account_id = :aid
     ")->execute([
         ':amount_paid' => $totalPaid,
         ':balance_due' => $newBalance,
         ':status'      => $newStatus,
         ':status2'     => $newStatus,
         ':id'          => $invoiceId,
+        ':aid'         => $accountId,
     ]);
 
     $db->commit();

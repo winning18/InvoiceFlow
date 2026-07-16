@@ -23,13 +23,14 @@ if ($invoiceId <= 0) {
     exit;
 }
 
-$db = Database::getInstance();
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 try {
     $inv = $db->prepare(
-        "SELECT invoice_number, status FROM invoices WHERE id = :id"
+        "SELECT invoice_number, status FROM invoices WHERE id = :id AND account_id = :aid"
     );
-    $inv->execute([':id' => $invoiceId]);
+    $inv->execute([':id' => $invoiceId, ':aid' => $accountId]);
     $row = $inv->fetch();
 
     if (!$row) {
@@ -51,8 +52,8 @@ try {
        ->execute([':id' => $invoiceId]);
 
     // Delete invoice
-    $db->prepare("DELETE FROM invoices WHERE id = :id")
-       ->execute([':id' => $invoiceId]);
+    $db->prepare("DELETE FROM invoices WHERE id = :id AND account_id = :aid")
+       ->execute([':id' => $invoiceId, ':aid' => $accountId]);
 
     $db->commit();
 

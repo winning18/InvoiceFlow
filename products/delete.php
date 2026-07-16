@@ -25,9 +25,22 @@ if ($productId <= 0) {
     exit;
 }
 
-$db = Database::getInstance();
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 try {
+    // Confirm product belongs to this account
+    $product = $db->prepare(
+        "SELECT name, product_image FROM products WHERE id = :id AND account_id = :aid"
+    );
+    $product->execute([':id' => $productId, ':aid' => $accountId]);
+    $row = $product->fetch();
+
+    if (!$row) {
+        echo json_encode(['success' => false, 'message' => 'Product not found.']);
+        exit;
+    }
+
     // Check if product is used in any invoice items
     $inUse = $db->prepare(
         "SELECT COUNT(*) FROM invoice_items WHERE product_id = :id"
@@ -37,25 +50,13 @@ try {
     if ((int) $inUse->fetchColumn() > 0) {
         // Don't hard delete — set inactive instead
         $db->prepare(
-            "UPDATE products SET is_active = 0 WHERE id = :id"
-        )->execute([':id' => $productId]);
+            "UPDATE products SET is_active = 0 WHERE id = :id AND account_id = :aid"
+        )->execute([':id' => $productId, ':aid' => $accountId]);
 
         echo json_encode([
             'success' => true,
             'message' => 'Product is used in invoices — marked as inactive instead of deleted.'
         ]);
-        exit;
-    }
-
-    // Safe to hard delete — fetch image first to clean up
-    $product = $db->prepare(
-        "SELECT name, product_image FROM products WHERE id = :id"
-    );
-    $product->execute([':id' => $productId]);
-    $row = $product->fetch();
-
-    if (!$row) {
-        echo json_encode(['success' => false, 'message' => 'Product not found.']);
         exit;
     }
 
@@ -68,8 +69,8 @@ try {
     }
 
     // Delete from DB
-    $db->prepare("DELETE FROM products WHERE id = :id")
-       ->execute([':id' => $productId]);
+    $db->prepare("DELETE FROM products WHERE id = :id AND account_id = :aid")
+       ->execute([':id' => $productId, ':aid' => $accountId]);
 
     echo json_encode([
         'success' => true,

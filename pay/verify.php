@@ -1,4 +1,3 @@
-$ cat > /tmp/invoiceflow_pay/pay/verify.php << 'PHPEOF'
 <?php
 /**
  * InvoiceFlow - Paystack Payment Verification
@@ -6,6 +5,9 @@ $ cat > /tmp/invoiceflow_pay/pay/verify.php << 'PHPEOF'
  * Called after Paystack popup callback
  */
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../config/mail.php';
+require_once __DIR__ . '/../vendor/autoload.php';
+
 $payCfg    = require __DIR__ . '/../config/payment.php';
 $db        = Database::getInstance();
 
@@ -18,17 +20,19 @@ if (!$token || !$reference) {
 
 // ── Fetch invoice by token ─────────────────────────────────────
 $stmt = $db->prepare("
-    SELECT i.*, c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone,
-           s.business_name, s.email AS biz_email
+    SELECT i.*, c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone
     FROM invoices i
     JOIN customers c ON c.id = i.customer_id
-    LEFT JOIN settings s ON 1=1
     WHERE i.payment_token = ? LIMIT 1
 ");
 $stmt->execute([$token]);
 $inv = $stmt->fetch();
 
 if (!$inv) { header('Location: ' . APP_URL); exit; }
+
+$invAccountId          = (int) $inv['account_id'];
+$inv['business_name'] = getSetting('business_name', APP_NAME, $invAccountId);
+$inv['biz_email']      = getSetting('business_email', '', $invAccountId);
 
 // ── Prevent duplicate processing ──────────────────────────────
 $dupCheck = $db->prepare("SELECT id FROM online_payments WHERE reference = ? AND status = 'success'");
@@ -99,8 +103,8 @@ try {
 
     // 3. Also insert into payments table (existing system)
     $insP = $db->prepare("
-        INSERT INTO payments (invoice_id, amount, payment_date, method, reference, notes, created_by)
-        SELECT ?, ?, ?, ?, ?, ?, created_by FROM invoices WHERE id = ?
+        INSERT INTO payments (invoice_id, amount, payment_date, method, reference, notes, recorded_by)
+        SELECT ?, ?, ?, ?, ?, ?, user_id FROM invoices WHERE id = ?
     ");
     $methodMap = [
         'card'          => 'credit_card',
@@ -153,6 +157,3 @@ function sendAdminAlert($inv, $paid, $balance, $ref, $channel, $currency, $cfg, 
     $body     = $template($inv, $paid, $balance, $ref, $channel, $currency, $payerEmail);
     sendEmail($inv['biz_email'], $inv['business_name'], $subject, $body);
 }
-PHPEOF
-echo "pay/verify.php done"
-pay/verify.php done

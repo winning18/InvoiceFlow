@@ -34,7 +34,8 @@ $invoiceId = (int)   ($_POST['invoice_id'] ?? 0);
 $toEmail   = trim($_POST['to_email']       ?? '');
 $subject   = trim($_POST['subject']        ?? '');
 $message   = trim($_POST['message']        ?? '');
-$userId    = (int)   ($_SESSION['user_id'] ?? 0);
+$userId    = (int)   ($_SESSION['user_id']    ?? 0);
+$accountId = (int)   ($_SESSION['account_id'] ?? 0);
 
 // ── Validate ──────────────────────────────────────────────────
 if ($invoiceId <= 0 || $userId <= 0) {
@@ -64,9 +65,9 @@ $stmt = $db->prepare("
            c.country    AS customer_country
     FROM   invoices  i
     JOIN   customers c ON c.id = i.customer_id
-    WHERE  i.id = :id
+    WHERE  i.id = :id AND i.account_id = :aid
 ");
-$stmt->execute([':id' => $invoiceId]);
+$stmt->execute([':id' => $invoiceId, ':aid' => $accountId]);
 $inv = $stmt->fetch();
 
 if (!$inv) {
@@ -89,15 +90,9 @@ $lineItems = $itemStmt->fetchAll();
 $isPaid    = in_array($inv['status'], ['paid', 'cancelled']);
 $isOverdue = ($inv['status'] !== 'paid' && $inv['due_date'] < date('Y-m-d'));
 
-$statusColors = [
-    'draft'     => ['bg' => '#f1f5f9', 'text' => '#475569'],
-    'sent'      => ['bg' => '#eff6ff', 'text' => '#1d4ed8'],
-    'paid'      => ['bg' => '#f0fdf4', 'text' => '#15803d'],
-    'partial'   => ['bg' => '#ecfeff', 'text' => '#0e7490'],
-    'overdue'   => ['bg' => '#fef2f2', 'text' => '#b91c1c'],
-    'cancelled' => ['bg' => '#f9fafb', 'text' => '#6b7280'],
-];
-$sc = $statusColors[$inv['status']] ?? $statusColors['draft'];
+// See includes/functions.php's getStatusColor() for the single source of
+// truth shared across web + PDF, account + guest.
+$sc = getStatusColor($inv['status']);
 
 $custAddrLines = array_filter([
     $inv['customer_address'] ?? '',
@@ -159,6 +154,7 @@ try {
     $dompdfOptions = new \Dompdf\Options();
     $dompdfOptions->set('isHtml5ParserEnabled', true);
     $dompdfOptions->set('isRemoteEnabled', true);
+    $dompdfOptions->setTempDir(__DIR__ . '/../storage/dompdf_tmp');
 
     $dompdf = new \Dompdf\Dompdf($dompdfOptions);
     $dompdf->loadHtml($html);
@@ -221,8 +217,8 @@ try {
         UPDATE invoices
         SET    status  = CASE WHEN status = 'draft' THEN 'sent' ELSE status END,
                sent_at = NOW()
-        WHERE  id = :id
-    ")->execute([':id' => $invoiceId]);
+        WHERE  id = :id AND account_id = :aid
+    ")->execute([':id' => $invoiceId, ':aid' => $accountId]);
 
     $db->prepare("
         INSERT INTO email_logs

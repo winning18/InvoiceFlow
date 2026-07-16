@@ -12,31 +12,34 @@ requireLogin();
 
 $pageTitle = 'Dashboard';
 $db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 // ── KPI Stats ────────────────────────────────────────────────
-$totalInvoices = (int) $db->query(
-    "SELECT COUNT(*) FROM invoices"
-)->fetchColumn();
+$stmt = $db->prepare("SELECT COUNT(*) FROM invoices WHERE account_id = :aid");
+$stmt->execute([':aid' => $accountId]);
+$totalInvoices = (int) $stmt->fetchColumn();
 
-$totalRevenue = (float) $db->query(
-    "SELECT COALESCE(SUM(total),0) FROM invoices WHERE status = 'paid'"
-)->fetchColumn();
+$stmt = $db->prepare("SELECT COALESCE(SUM(total),0) FROM invoices WHERE account_id = :aid AND status = 'paid'");
+$stmt->execute([':aid' => $accountId]);
+$totalRevenue = (float) $stmt->fetchColumn();
 
-$totalOutstanding = (float) $db->query(
-    "SELECT COALESCE(SUM(balance_due),0) FROM invoices
-     WHERE status IN ('sent','partial','overdue')"
-)->fetchColumn();
+$stmt = $db->prepare("
+    SELECT COALESCE(SUM(balance_due),0) FROM invoices
+    WHERE account_id = :aid AND status IN ('sent','partial','overdue')
+");
+$stmt->execute([':aid' => $accountId]);
+$totalOutstanding = (float) $stmt->fetchColumn();
 
-$totalCustomers = (int) $db->query(
-    "SELECT COUNT(*) FROM customers"
-)->fetchColumn();
+$stmt = $db->prepare("SELECT COUNT(*) FROM customers WHERE account_id = :aid");
+$stmt->execute([':aid' => $accountId]);
+$totalCustomers = (int) $stmt->fetchColumn();
 
-$totalProducts = (int) $db->query(
-    "SELECT COUNT(*) FROM products WHERE is_active = 1"
-)->fetchColumn();
+$stmt = $db->prepare("SELECT COUNT(*) FROM products WHERE account_id = :aid AND is_active = 1");
+$stmt->execute([':aid' => $accountId]);
+$totalProducts = (int) $stmt->fetchColumn();
 
 // ── Recent Invoices ──────────────────────────────────────────
-$recentInvoices = $db->query("
+$stmt = $db->prepare("
     SELECT  i.id,
             i.invoice_number,
             i.issue_date,
@@ -46,27 +49,36 @@ $recentInvoices = $db->query("
             c.name AS customer_name
     FROM    invoices  i
     JOIN    customers c ON c.id = i.customer_id
+    WHERE   i.account_id = :aid
     ORDER BY i.created_at DESC
     LIMIT 8
-")->fetchAll();
+");
+$stmt->execute([':aid' => $accountId]);
+$recentInvoices = $stmt->fetchAll();
 
 // ── Monthly Revenue Chart (last 6 months) ────────────────────
-$revenueRows = $db->query("
+$stmt = $db->prepare("
     SELECT  DATE_FORMAT(issue_date, '%b %Y') AS month,
             COALESCE(SUM(total), 0)          AS revenue
     FROM    invoices
-    WHERE   status     = 'paid'
+    WHERE   account_id = :aid
+      AND   status     = 'paid'
       AND   issue_date >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
     GROUP BY DATE_FORMAT(issue_date, '%Y%m')
     ORDER BY DATE_FORMAT(issue_date, '%Y%m') ASC
-")->fetchAll();
+");
+$stmt->execute([':aid' => $accountId]);
+$revenueRows = $stmt->fetchAll();
 
 // ── Invoice Status Distribution ───────────────────────────────
-$statusRows = $db->query("
+$stmt = $db->prepare("
     SELECT status, COUNT(*) AS cnt
     FROM   invoices
+    WHERE  account_id = :aid
     GROUP  BY status
-")->fetchAll();
+");
+$stmt->execute([':aid' => $accountId]);
+$statusRows = $stmt->fetchAll();
 
 $chartMonths   = json_encode(array_column($revenueRows, 'month'));
 $chartRevenue  = json_encode(array_map('floatval', array_column($revenueRows, 'revenue')));
@@ -166,12 +178,12 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="card-body p-4">
                 <div class="d-flex align-items-start justify-content-between mb-3">
                     <div class="rounded-3 p-3"
-                         style="background:rgba(118,75,162,0.12);">
+                         style="background:rgba(67, 56, 202,0.12);">
                         <i class="bi bi-box-seam-fill fs-4"
-                           style="color:#764ba2;"></i>
+                           style="color:#4338CA;"></i>
                     </div>
                     <span class="badge rounded-pill x-small"
-                          style="background:rgba(118,75,162,0.12);color:#764ba2;">
+                          style="background:rgba(67, 56, 202,0.12);color:#4338CA;">
                         Active
                     </span>
                 </div>
@@ -305,7 +317,7 @@ require_once __DIR__ . '/../includes/header.php';
                 datasets: [{
                     label: 'Revenue',
                     data:  <?= $chartRevenue ?>,
-                    backgroundColor: 'rgba(102,126,234,0.85)',
+                    backgroundColor: 'rgba(55, 48, 163,0.85)',
                     borderRadius: 8,
                     borderSkipped: false,
                 }]
@@ -327,9 +339,10 @@ require_once __DIR__ . '/../includes/header.php';
 
     const stsCtx = document.getElementById('statusChart');
     if (stsCtx) {
+        // Matches includes/functions.php's getStatusColor() text colors.
         const colorMap = {
-            draft:'#adb5bd', sent:'#0d6efd', paid:'#198754',
-            partial:'#0dcaf0', overdue:'#dc3545', cancelled:'#343a40'
+            draft:'#64748B', sent:'#D97706', paid:'#059669',
+            partial:'#D97706', overdue:'#E11D48', cancelled:'#64748B'
         };
         const labels = <?= $chartStatuses ?>;
         new Chart(stsCtx, {

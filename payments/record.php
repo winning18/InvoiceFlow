@@ -22,6 +22,7 @@ $method      = trim($_POST['method']            ?? 'bank_transfer');
 $reference   = trim($_POST['reference']         ?? '');
 $notes       = trim($_POST['notes']             ?? '');
 $userId      = (int)   ($_SESSION['user_id']    ?? 0);
+$accountId   = (int)   ($_SESSION['account_id'] ?? 0);
 
 $validMethods = ['cash','bank_transfer','credit_card','paypal','cheque','crypto','other'];
 
@@ -33,8 +34,8 @@ if (!in_array($method, $validMethods))        { echo json_encode(['success'=>fal
 $db = Database::getInstance();
 
 // Fetch invoice
-$stmt = $db->prepare("SELECT * FROM invoices WHERE id = :id");
-$stmt->execute([':id' => $invoiceId]);
+$stmt = $db->prepare("SELECT * FROM invoices WHERE id = :id AND account_id = :aid");
+$stmt->execute([':id' => $invoiceId, ':aid' => $accountId]);
 $inv = $stmt->fetch();
 if (!$inv) { echo json_encode(['success'=>false,'message'=>'Invoice not found.']); exit; }
 if ($inv['status'] === 'cancelled') { echo json_encode(['success'=>false,'message'=>'Cannot record payment on a cancelled invoice.']); exit; }
@@ -50,9 +51,10 @@ try {
 
     // Insert payment
     $db->prepare("
-        INSERT INTO payments (invoice_id, amount, payment_date, method, reference, notes, recorded_by)
-        VALUES (:invoice_id, :amount, :payment_date, :method, :reference, :notes, :recorded_by)
+        INSERT INTO payments (account_id, invoice_id, amount, payment_date, method, reference, notes, recorded_by)
+        VALUES (:account_id, :invoice_id, :amount, :payment_date, :method, :reference, :notes, :recorded_by)
     ")->execute([
+        ':account_id'   => $accountId,
         ':invoice_id'   => $invoiceId,
         ':amount'       => $amount,
         ':payment_date' => $paymentDate,
@@ -63,9 +65,6 @@ try {
     ]);
 
     // Recalculate totals from payments table
-    $totalPaid = (float) $db->prepare("SELECT COALESCE(SUM(amount),0) FROM payments WHERE invoice_id = :id")
-        ->execute([':id' => $invoiceId]) ? $db->query("SELECT COALESCE(SUM(amount),0) FROM payments WHERE invoice_id = $invoiceId")->fetchColumn() : 0;
-
     $totalPaidStmt = $db->prepare("SELECT COALESCE(SUM(amount),0) FROM payments WHERE invoice_id = :id");
     $totalPaidStmt->execute([':id' => $invoiceId]);
     $totalPaid  = (float) $totalPaidStmt->fetchColumn();
@@ -90,7 +89,7 @@ try {
             status      = :status,
             paid_at     = CASE WHEN :paid_at IS NOT NULL THEN :paid_at2 ELSE paid_at END,
             updated_at  = NOW()
-        WHERE id = :id
+        WHERE id = :id AND account_id = :aid
     ")->execute([
         ':amount_paid' => $totalPaid,
         ':balance_due' => $newBalance,
@@ -98,27 +97,17 @@ try {
         ':paid_at'     => $paidAt,
         ':paid_at2'    => $paidAt,
         ':id'          => $invoiceId,
+        ':aid'         => $accountId,
     ]);
 
     $db->commit();
 
-
-    $db->commit();
-
-// Send payment confirmation email (best-effort; failures shouldn't break API)
-try {
-    sendPaymentConfirmation($invoiceId, $amount, $method, $paymentDate, $userId);
-} catch (\Throwable $e) {
-    error_log('[InvoiceFlow][PaymentEmail] ' . $e->getMessage());
-}
-
-echo json_encode([
-    'success'     => true,
-    'message'     => 'Payment of $'.number_format($amount,2).' recorded successfully.',
-    'new_status'  => $newStatus,
-    'amount_paid' => number_format($totalPaid, 2),
-    'balance_due' => number_format($newBalance, 2),
-]);
+    // Send payment confirmation email (best-effort; failures shouldn't break API)
+    try {
+        sendPaymentConfirmation($invoiceId, $amount, $method, $paymentDate, $userId);
+    } catch (\Throwable $e) {
+        error_log('[InvoiceFlow][PaymentEmail] ' . $e->getMessage());
+    }
 
     echo json_encode([
         'success'     => true,

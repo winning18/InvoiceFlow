@@ -22,9 +22,10 @@ if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
     echo json_encode(['success'=>false,'message'=>'Security token invalid.']); exit;
 }
 
-$db      = Database::getInstance();
-$action  = $_POST['action'] ?? '';
-$selfId  = (int)$_SESSION['user_id'];
+$db        = Database::getInstance();
+$action    = $_POST['action'] ?? '';
+$selfId    = (int)$_SESSION['user_id'];
+$accountId = (int)$_SESSION['account_id'];
 
 /**
  * Generate a random secure password.
@@ -50,7 +51,7 @@ function sendUserWelcomeEmail(array $user, string $plainPassword, int $adminId):
 
 $appName  = APP_NAME;
 $appUrl   = APP_URL;
-$loginUrl = APP_URL . '/auth/login.php';
+$loginUrl = APP_URL . '/index.php';
 
     $subject = "Your {$appName} account has been created";
 
@@ -146,7 +147,7 @@ if ($action === 'create') {
     $password = trim($_POST['password'] ?? '');
     $role     = in_array($_POST['role']??'', ['admin','staff']) ? $_POST['role'] : 'staff';
     $active   = isset($_POST['is_active']) ? (int)$_POST['is_active'] : 1;
-    $mustChange = isset($_POST['must_change_password']) ? 1 : 1; // default to 1
+    $mustChange = isset($_POST['must_change_password']) ? 1 : 0;
 
     if (!$name || !$email) {
         echo json_encode(['success'=>false,'message'=>'Name and email are required.']); exit;
@@ -162,18 +163,19 @@ if ($action === 'create') {
         echo json_encode(['success'=>false,'message'=>'Password must be at least 8 characters.']); exit;
     }
 
-    // Check duplicate email
-    $exists = $db->prepare("SELECT id FROM users WHERE email = :e");
-    $exists->execute([':e' => $email]);
+    // Check duplicate email within this account
+    $exists = $db->prepare("SELECT id FROM users WHERE email = :e AND account_id = :aid");
+    $exists->execute([':e' => $email, ':aid' => $accountId]);
     if ($exists->fetch()) {
         echo json_encode(['success'=>false,'message'=>'A user with this email already exists.']); exit;
     }
 
     $stmt = $db->prepare("
-        INSERT INTO users (name, email, password, role, is_active, must_change_password, created_at)
-        VALUES (:name, :email, :pwd, :role, :active, :must_change, NOW())
+        INSERT INTO users (account_id, name, email, password, role, is_active, must_change_password, created_at)
+        VALUES (:aid, :name, :email, :pwd, :role, :active, :must_change, NOW())
     ");
     $stmt->execute([
+        ':aid'         => $accountId,
         ':name'        => $name,
         ':email'       => $email,
         ':pwd'         => password_hash($password, PASSWORD_DEFAULT),
@@ -220,9 +222,9 @@ if ($action === 'update') {
         echo json_encode(['success'=>false,'message'=>'You cannot remove your own admin role.']); exit;
     }
 
-    // Check duplicate email (exclude self)
-    $exists = $db->prepare("SELECT id FROM users WHERE email = :e AND id != :id");
-    $exists->execute([':e'=>$email, ':id'=>$userId]);
+    // Check duplicate email within this account (exclude self)
+    $exists = $db->prepare("SELECT id FROM users WHERE email = :e AND id != :id AND account_id = :aid");
+    $exists->execute([':e'=>$email, ':id'=>$userId, ':aid'=>$accountId]);
     if ($exists->fetch()) {
         echo json_encode(['success'=>false,'message'=>'Another user already uses this email.']); exit;
     }
@@ -235,18 +237,18 @@ if ($action === 'update') {
             UPDATE users
             SET name=:n, email=:e, role=:r, is_active=:a,
                 password=:p, must_change_password=1, updated_at=NOW()
-            WHERE id=:id
+            WHERE id=:id AND account_id=:aid
         ")->execute([
             ':n'=>$name,':e'=>$email,':r'=>$role,':a'=>$active,
-            ':p'=>password_hash($password, PASSWORD_DEFAULT),':id'=>$userId
+            ':p'=>password_hash($password, PASSWORD_DEFAULT),':id'=>$userId,':aid'=>$accountId
         ]);
     } else {
         $db->prepare("
             UPDATE users
             SET name=:n, email=:e, role=:r, is_active=:a, updated_at=NOW()
-            WHERE id=:id
+            WHERE id=:id AND account_id=:aid
         ")->execute([
-            ':n'=>$name,':e'=>$email,':r'=>$role,':a'=>$active,':id'=>$userId
+            ':n'=>$name,':e'=>$email,':r'=>$role,':a'=>$active,':id'=>$userId,':aid'=>$accountId
         ]);
     }
 
@@ -260,14 +262,14 @@ if ($action === 'toggle_status') {
     if ($userId <= 0)     { echo json_encode(['success'=>false,'message'=>'Invalid user.']); exit; }
     if ($userId===$selfId){ echo json_encode(['success'=>false,'message'=>'You cannot deactivate yourself.']); exit; }
 
-    $user = $db->prepare("SELECT name, is_active FROM users WHERE id=:id");
-    $user->execute([':id'=>$userId]);
+    $user = $db->prepare("SELECT name, is_active FROM users WHERE id=:id AND account_id=:aid");
+    $user->execute([':id'=>$userId, ':aid'=>$accountId]);
     $u = $user->fetch();
     if (!$u) { echo json_encode(['success'=>false,'message'=>'User not found.']); exit; }
 
     $newStatus = $u['is_active'] ? 0 : 1;
-    $db->prepare("UPDATE users SET is_active=:s, updated_at=NOW() WHERE id=:id")
-       ->execute([':s'=>$newStatus, ':id'=>$userId]);
+    $db->prepare("UPDATE users SET is_active=:s, updated_at=NOW() WHERE id=:id AND account_id=:aid")
+       ->execute([':s'=>$newStatus, ':id'=>$userId, ':aid'=>$accountId]);
 
     $label = $newStatus ? 'activated' : 'deactivated';
     echo json_encode(['success'=>true,'message'=>"{$u['name']} has been $label."]);
@@ -280,14 +282,16 @@ if ($action === 'delete') {
     if ($userId <= 0)     { echo json_encode(['success'=>false,'message'=>'Invalid user.']); exit; }
     if ($userId===$selfId){ echo json_encode(['success'=>false,'message'=>'You cannot delete yourself.']); exit; }
 
-    $user = $db->prepare("SELECT name, role FROM users WHERE id=:id");
-    $user->execute([':id'=>$userId]);
+    $user = $db->prepare("SELECT name, role FROM users WHERE id=:id AND account_id=:aid");
+    $user->execute([':id'=>$userId, ':aid'=>$accountId]);
     $u = $user->fetch();
     if (!$u) { echo json_encode(['success'=>false,'message'=>'User not found.']); exit; }
 
     // Prevent deleting the last active admin
     if ($u['role'] === 'admin') {
-        $adminCount = $db->query("SELECT COUNT(*) FROM users WHERE role='admin' AND is_active=1")->fetchColumn();
+        $adminCountStmt = $db->prepare("SELECT COUNT(*) FROM users WHERE account_id=:aid AND role='admin' AND is_active=1");
+        $adminCountStmt->execute([':aid' => $accountId]);
+        $adminCount = $adminCountStmt->fetchColumn();
         if ($adminCount <= 1) {
             echo json_encode(['success'=>false,'message'=>'Cannot delete the last admin account.']); exit;
         }
@@ -307,7 +311,7 @@ if ($action === 'delete') {
        ->execute([':id' => $userId]);
 
     // Finally delete user
-    $db->prepare("DELETE FROM users WHERE id = :id")->execute([':id' => $userId]);
+    $db->prepare("DELETE FROM users WHERE id = :id AND account_id = :aid")->execute([':id' => $userId, ':aid' => $accountId]);
     echo json_encode(['success'=>true,'message'=>"{$u['name']} has been deleted."]);
     exit;
 }

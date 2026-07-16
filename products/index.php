@@ -9,6 +9,7 @@ requireLogin();
 
 $pageTitle = 'Products';
 $db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 
 // ── Pagination + Search ───────────────────────────────────────
@@ -20,8 +21,8 @@ $offset      = ($page - 1) * $limit;
 
 
 // Build WHERE clause
-$where  = "WHERE 1=1";
-$params = [];
+$where  = "WHERE p.account_id = :account_id";
+$params = [':account_id' => $accountId];
 
 
 if ($search !== '') {
@@ -67,11 +68,13 @@ $products = $stmt->fetchAll();
 
 
 // Fetch distinct categories for filter dropdown
-$categories = $db->query(
+$catStmt = $db->prepare(
     "SELECT DISTINCT category FROM products
-     WHERE category IS NOT NULL AND category != ''
+     WHERE account_id = :account_id AND category IS NOT NULL AND category != ''
      ORDER BY category ASC"
-)->fetchAll(PDO::FETCH_COLUMN);
+);
+$catStmt->execute([':account_id' => $accountId]);
+$categories = $catStmt->fetchAll(PDO::FETCH_COLUMN);
 
 
 require_once __DIR__ . '/../includes/header.php';
@@ -583,7 +586,7 @@ document.getElementById('p_image').addEventListener('change', function () {
         Swal.fire({
             icon: 'error', title: 'Invalid File',
             text: 'Only JPG, PNG or WebP images are allowed.',
-            confirmButtonColor: '#667eea'
+            confirmButtonColor: '#3730A3'
         });
         this.value = '';
         return;
@@ -592,7 +595,7 @@ document.getElementById('p_image').addEventListener('change', function () {
         Swal.fire({
             icon: 'error', title: 'File Too Large',
             text: 'Maximum image size is 2MB.',
-            confirmButtonColor: '#667eea'
+            confirmButtonColor: '#3730A3'
         });
         this.value = '';
         return;
@@ -680,7 +683,7 @@ function saveProduct() {
                 icon: 'error',
                 title: 'Error',
                 text:  res.message ?? 'Something went wrong.',
-                confirmButtonColor: '#667eea'
+                confirmButtonColor: '#3730A3'
             });
         }
     })
@@ -691,7 +694,7 @@ function saveProduct() {
             icon: 'error',
             title: 'Network Error',
             text: 'Could not reach the server. Please try again.',
-            confirmButtonColor: '#667eea'
+            confirmButtonColor: '#3730A3'
         });
     });
 }
@@ -743,7 +746,7 @@ function deleteProduct(id, name) {
                     icon:  'error',
                     title: 'Cannot Delete',
                     text:  res.message,
-                    confirmButtonColor: '#667eea'
+                    confirmButtonColor: '#3730A3'
                 });
             }
         });

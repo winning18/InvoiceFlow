@@ -6,10 +6,13 @@
 require_once __DIR__ . '/../config/app.php';
 requireLogin();
 
-$db = Database::getInstance();
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 // ── Load all settings into associative array ──────────────────
-$rows = $db->query("SELECT `key`, `value` FROM settings")->fetchAll(PDO::FETCH_KEY_PAIR);
+$settingsStmt = $db->prepare("SELECT `key`, `value` FROM settings WHERE account_id = :aid");
+$settingsStmt->execute([':aid' => $accountId]);
+$rows = $settingsStmt->fetchAll(PDO::FETCH_KEY_PAIR);
 function setting(string $key, string $default = ''): string {
     global $rows;
     return $rows[$key] ?? $default;
@@ -48,9 +51,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         @unlink(__DIR__ . '/../' . $oldLogo);
                     }
                     $logoPath = 'assets/uploads/' . $filename;
-                    $db->prepare("INSERT INTO settings (`key`,`value`) VALUES ('business_logo',:v)
+                    $db->prepare("INSERT INTO settings (account_id, `key`,`value`) VALUES (:aid,'business_logo',:v)
                                   ON DUPLICATE KEY UPDATE `value`=:v2")
-                       ->execute([':v'=>$logoPath,':v2'=>$logoPath]);
+                       ->execute([':aid'=>$accountId, ':v'=>$logoPath,':v2'=>$logoPath]);
                     setFlash('success', 'Logo updated successfully.');
                 } else {
                     setFlash('danger', 'Failed to upload logo. Check folder permissions.');
@@ -61,9 +64,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($oldLogo && file_exists(__DIR__ . '/../' . $oldLogo)) {
                 @unlink(__DIR__ . '/../' . $oldLogo);
             }
-            $db->prepare("INSERT INTO settings (`key`,`value`) VALUES ('business_logo','')
+            $db->prepare("INSERT INTO settings (account_id, `key`,`value`) VALUES (:aid,'business_logo','')
                           ON DUPLICATE KEY UPDATE `value`=''")
-               ->execute();
+               ->execute([':aid' => $accountId]);
             setFlash('success', 'Logo removed.');
         }
         redirect('/settings/index.php');
@@ -78,11 +81,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'default_due_days','invoice_notes','invoice_footer',
     ];
 
-    $stmt = $db->prepare("INSERT INTO settings (`key`,`value`) VALUES (:k,:v)
+    $stmt = $db->prepare("INSERT INTO settings (account_id, `key`,`value`) VALUES (:aid,:k,:v)
                           ON DUPLICATE KEY UPDATE `value`=:v2");
     foreach ($fields as $field) {
         $val = trim($_POST[$field] ?? '');
-        $stmt->execute([':k'=>$field, ':v'=>$val, ':v2'=>$val]);
+        $stmt->execute([':aid'=>$accountId, ':k'=>$field, ':v'=>$val, ':v2'=>$val]);
     }
     setFlash('success', 'Settings saved successfully.');
     redirect('/settings/index.php');
@@ -91,11 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $pageTitle = 'Settings';
 require_once __DIR__ . '/../includes/header.php';
 
-$currencies = ['USD'=>'USD — US Dollar','EUR'=>'EUR — Euro','GBP'=>'GBP — British Pound',
-               'CAD'=>'CAD — Canadian Dollar','AUD'=>'AUD — Australian Dollar',
-               'JPY'=>'JPY — Japanese Yen','CHF'=>'CHF — Swiss Franc',
-               'SGD'=>'SGD — Singapore Dollar','MYR'=>'MYR — Malaysian Ringgit',
-               'NGN'=>'NGN — Nigerian Naira','ZAR'=>'ZAR — South African Rand','OTHER'=>'Other'];
+$currencies = getCurrencyOptions();
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-4">

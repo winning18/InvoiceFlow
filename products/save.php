@@ -86,16 +86,17 @@ if (!empty($_FILES['product_image']['name'])) {
     }
 }
 
-$db = Database::getInstance();
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 try {
     if ($productId > 0) {
         // ── UPDATE existing product ───────────────────────────
         // Check product exists
         $check = $db->prepare(
-            "SELECT id, product_image FROM products WHERE id = :id"
+            "SELECT id, product_image FROM products WHERE id = :id AND account_id = :aid"
         );
-        $check->execute([':id' => $productId]);
+        $check->execute([':id' => $productId, ':aid' => $accountId]);
         $existing = $check->fetch();
 
         if (!$existing) {
@@ -126,7 +127,7 @@ try {
                 tax_rate       = :tax_rate,
                 is_active      = :is_active,
                 product_image  = :product_image
-             WHERE id = :id"
+             WHERE id = :id AND account_id = :aid"
         );
         $stmt->execute([
             ':name'           => $name,
@@ -139,6 +140,7 @@ try {
             ':is_active'      => $isActive,
             ':product_image'  => $finalImage,
             ':id'             => $productId,
+            ':aid'            => $accountId,
         ]);
 
         echo json_encode([
@@ -150,15 +152,16 @@ try {
         // ── INSERT new product ────────────────────────────────
         $stmt = $db->prepare(
             "INSERT INTO products
-                (name, category, description, price,
+                (account_id, name, category, description, price,
                  stock_quantity, unit, tax_rate,
                  is_active, product_image)
              VALUES
-                (:name, :category, :description, :price,
+                (:aid, :name, :category, :description, :price,
                  :stock_quantity, :unit, :tax_rate,
                  :is_active, :product_image)"
         );
         $stmt->execute([
+            ':aid'            => $accountId,
             ':name'           => $name,
             ':category'       => $category ?: null,
             ':description'    => $description ?: null,

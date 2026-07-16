@@ -5,18 +5,30 @@
 
 :root {
     --sidebar-width:  260px;
-    --sidebar-bg:     linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+    --sidebar-bg:     linear-gradient(180deg, #3730A3 0%, #4338CA 100%);
     --topbar-height:  64px;
     --transition:     0.2s ease;
     --font:           'Inter', sans-serif;
-    --body-bg:        #f4f6fc;
+    --body-bg:        #F8FAFC; /* Canvas */
     --card-radius:    1rem;
+
+    /* Design tokens — mirrored in assets/css/landing.css and
+       includes/pdf_tokens.php so web + PDF stay consistent. */
+    --if-brand-1:  #3730A3; /* Primary dark */
+    --if-brand-2:  #4338CA;
+    --if-accent:   #F59E0B; /* Accent */
+    --if-ink:      #0F172A; /* Ink */
+    --if-canvas:   #F8FAFC; /* Canvas */
+    --if-paid:     #059669;
+    --if-pending:  #D97706;
+    --if-overdue:  #E11D48;
+    --if-draft:    #64748B;
 }
 
 .pdrop-item:hover { background: #f5f3ff; }
 .product-search-input:focus {
-    border-color: #667eea;
-    box-shadow: 0 0 0 3px rgba(102,126,234,.15);
+    border-color: #3730A3;
+    box-shadow: 0 0 0 3px rgba(55, 48, 163,.15);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -50,7 +62,7 @@ body {
     width:        var(--sidebar-width);
     height:       100vh;
     min-height:   100vh;
-    background:   linear-gradient(180deg, #667eea 0%, #764ba2 100%) !important;
+    background:   linear-gradient(180deg, #3730A3 0%, #4338CA 100%) !important;
     position:     sticky;
     top:          0;
     overflow-y:   auto;
@@ -164,14 +176,14 @@ body {
     white-space:    nowrap;
 }
 .table-hover tbody tr:hover {
-    background-color: rgba(102,126,234,0.04);
+    background-color: rgba(55, 48, 163,0.04);
 }
 
 /* ── Buttons ──────────────────────────────────────────────── */
 .btn { font-weight: 500; }
 
 .btn-primary {
-    background:   linear-gradient(135deg, #667eea, #764ba2);
+    background:   linear-gradient(135deg, #3730A3, #4338CA);
     border-color: transparent;
 }
 .btn-primary:hover,
@@ -272,9 +284,9 @@ body {
 [data-bs-theme="dark"] .form-control:focus,
 [data-bs-theme="dark"] .form-select:focus {
     background-color: #374151 !important;
-    border-color:     #667eea !important;
+    border-color:     #3730A3 !important;
     color:            #f3f4f6 !important;
-    box-shadow:       0 0 0 3px rgba(102,126,234,0.25) !important;
+    box-shadow:       0 0 0 3px rgba(55, 48, 163,0.25) !important;
 }
 
 /* Date inputs */
@@ -311,7 +323,7 @@ body {
     --bs-table-color: #e5e7eb;
 }
 [data-bs-theme="dark"] .table-hover tbody tr:hover {
-    background-color: rgba(102,126,234,0.08) !important;
+    background-color: rgba(55, 48, 163,0.08) !important;
 }
 
 /* ── Text ─────────────────────────────────────────────────── */

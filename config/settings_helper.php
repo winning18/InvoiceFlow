@@ -5,32 +5,46 @@
  *
  * Include once in config/app.php or at the top of any page that needs settings.
  * Provides: getSetting(), getAllSettings()
+ *
+ * Multi-tenant: settings are scoped per account_id. $accountId defaults to
+ * the logged-in user's session account when omitted; public pages (pay/*)
+ * must pass the invoice's account_id explicitly. Cached per-account so a
+ * single script run (e.g. cron/cron_reminders.php looping multiple
+ * accounts) never mixes one tenant's settings into another's.
  */
 
-function getSetting(string $key, string $default = ''): string {
-    static $cache = null;
-    if ($cache === null) {
+function getSetting(string $key, string $default = '', ?int $accountId = null): string {
+    static $cache = [];
+    $accountId ??= (int) ($_SESSION['account_id'] ?? 0);
+
+    if (!isset($cache[$accountId])) {
         try {
-            $cache = Database::getInstance()
-                ->query("SELECT `key`, `value` FROM settings")
-                ->fetchAll(PDO::FETCH_KEY_PAIR);
+            $stmt = Database::getInstance()->prepare(
+                "SELECT `key`, `value` FROM settings WHERE account_id = :aid"
+            );
+            $stmt->execute([':aid' => $accountId]);
+            $cache[$accountId] = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
         } catch (\Throwable $e) {
-            $cache = [];
+            $cache[$accountId] = [];
         }
     }
-    return $cache[$key] ?? $default;
+    return $cache[$accountId][$key] ?? $default;
 }
 
-function getAllSettings(): array {
-    static $all = null;
-    if ($all === null) {
+function getAllSettings(?int $accountId = null): array {
+    static $cache = [];
+    $accountId ??= (int) ($_SESSION['account_id'] ?? 0);
+
+    if (!isset($cache[$accountId])) {
         try {
-            $all = Database::getInstance()
-                ->query("SELECT `key`, `value` FROM settings")
-                ->fetchAll(PDO::FETCH_KEY_PAIR);
+            $stmt = Database::getInstance()->prepare(
+                "SELECT `key`, `value` FROM settings WHERE account_id = :aid"
+            );
+            $stmt->execute([':aid' => $accountId]);
+            $cache[$accountId] = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
         } catch (\Throwable $e) {
-            $all = [];
+            $cache[$accountId] = [];
         }
     }
-    return $all;
+    return $cache[$accountId];
 }

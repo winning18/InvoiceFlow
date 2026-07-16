@@ -1,0 +1,8 @@
+{
+    "inter": {
+        "normal": "\/Applications\/XAMPP\/xamppfiles\/htdocs\/InvoiceFlow\/includes\/..\/storage\/dompdf_fonts\/inter_normal_b5dd3699ce0e83de3a088ffe9eafa8fc",
+        "500": "\/Applications\/XAMPP\/xamppfiles\/htdocs\/InvoiceFlow\/includes\/..\/storage\/dompdf_fonts\/inter_500_c47743aed83095001ae190f0872fd59c",
+        "600": "\/Applications\/XAMPP\/xamppfiles\/htdocs\/InvoiceFlow\/includes\/..\/storage\/dompdf_fonts\/inter_600_9fd459c72502b0795c6d4d2b3373ee2a",
+        "bold": "inter_bold_8b5ea56418a636d0989d440207015f95"
+    }
+}

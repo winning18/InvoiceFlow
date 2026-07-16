@@ -38,9 +38,11 @@ if (!isset($pageTitle)) $pageTitle = APP_NAME;
                 data-bs-toggle="dropdown" aria-expanded="false">
             <i class="bi bi-bell-fill"></i>
             <?php
-            $overdueCount = (int) Database::getInstance()
-                ->query("SELECT COUNT(*) FROM invoices WHERE status = 'overdue'")
-                ->fetchColumn();
+            $overdueStmt = Database::getInstance()->prepare(
+                "SELECT COUNT(*) FROM invoices WHERE account_id = :aid AND status = 'overdue'"
+            );
+            $overdueStmt->execute([':aid' => (int) $_SESSION['account_id']]);
+            $overdueCount = (int) $overdueStmt->fetchColumn();
             if ($overdueCount > 0):
             ?>
             <span class="position-absolute top-0 start-100 translate-middle
@@ -170,10 +172,10 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    /*// Dark Mode
+    // Dark Mode
     const darkBtn  = document.getElementById('darkModeToggle');
     const darkIcon = document.getElementById('darkModeIcon');
-    const html     = document.documentElement;*/
+    const html     = document.documentElement;
 
     function getTheme() {
         const attr = html.getAttribute('data-bs-theme');

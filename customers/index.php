@@ -8,6 +8,7 @@ requireLogin();
 
 $pageTitle = 'Customers';
 $db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 // ── Pagination + Search ───────────────────────────────────────
 $search    = trim($_GET['search']   ?? '');
@@ -17,8 +18,8 @@ $limit     = ROWS_PER_PAGE;
 $offset    = ($page - 1) * $limit;
 
 // Build WHERE
-$where  = "WHERE 1=1";
-$params = [];
+$where  = "WHERE c.account_id = :account_id";
+$params = [':account_id' => $accountId];
 
 if ($search !== '') {
     $where .= " AND (
@@ -70,7 +71,7 @@ $stmt->execute();
 $customers = $stmt->fetchAll();
 
 // KPI counts
-$kpi = $db->query("
+$kpiStmt = $db->prepare("
     SELECT
         COUNT(*)                          AS total,
         SUM(is_active = 1)                AS active,
@@ -78,10 +79,14 @@ $kpi = $db->query("
         COALESCE(SUM(
             (SELECT COALESCE(SUM(total),0)
              FROM invoices WHERE customer_id = customers.id
+               AND account_id = :account_id2
                AND status = 'paid')
         ),0)                              AS total_revenue
     FROM customers
-")->fetch();
+    WHERE account_id = :account_id
+");
+$kpiStmt->execute([':account_id' => $accountId, ':account_id2' => $accountId]);
+$kpi = $kpiStmt->fetch();
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -242,7 +247,7 @@ require_once __DIR__ . '/../includes/header.php';
                                             justify-content-center fw-bold text-white
                                             flex-shrink-0"
                                      style="width:36px;height:36px;font-size:0.8rem;
-                                            background:linear-gradient(135deg,#667eea,#764ba2);">
+                                            background:linear-gradient(135deg,#3730A3,#4338CA);">
                                     <?= strtoupper(substr($c['name'], 0, 1)) ?>
                                 </div>
                                 <div>
@@ -687,7 +692,7 @@ function saveCustomer() {
             Swal.fire({
                 icon: 'error', title: 'Error',
                 text: res.message ?? 'Something went wrong.',
-                confirmButtonColor: '#667eea'
+                confirmButtonColor: '#3730A3'
             });
         }
     })
@@ -697,7 +702,7 @@ function saveCustomer() {
         Swal.fire({
             icon: 'error', title: 'Network Error',
             text: 'Could not reach the server. Please try again.',
-            confirmButtonColor: '#667eea'
+            confirmButtonColor: '#3730A3'
         });
     });
 }
@@ -744,7 +749,7 @@ function deleteCustomer(id, name) {
                 Swal.fire({
                     icon: 'error', title: 'Cannot Delete',
                     text: res.message,
-                    confirmButtonColor: '#667eea'
+                    confirmButtonColor: '#3730A3'
                 });
             }
         });

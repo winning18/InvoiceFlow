@@ -12,10 +12,10 @@ $payStmt = $db->prepare("
     SELECT p.*, u.name AS recorded_by_name
     FROM payments p
     LEFT JOIN users u ON u.id = p.recorded_by
-    WHERE p.invoice_id = :id
+    WHERE p.invoice_id = :id AND p.account_id = :aid
     ORDER BY p.payment_date DESC, p.id DESC
 ");
-$payStmt->execute([':id' => $inv['id']]);
+$payStmt->execute([':id' => $inv['id'], ':aid' => (int) $_SESSION['account_id']]);
 $paymentHistory = $payStmt->fetchAll();
 
 $methodLabels = [
