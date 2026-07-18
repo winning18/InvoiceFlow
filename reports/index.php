@@ -70,10 +70,10 @@ require_once __DIR__ . '/../includes/header.php';
         <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-line me-2 text-primary"></i>Revenue vs Billed</h6>
         <div class="d-flex gap-3 align-items-center">
           <span class="d-flex align-items-center gap-1" style="font-size:11px;">
-            <span style="width:10px;height:10px;background:#198754;border-radius:50%;display:inline-block;"></span> Collected
+            <span style="width:10px;height:10px;background:#059669;border-radius:50%;display:inline-block;"></span> Collected
           </span>
           <span class="d-flex align-items-center gap-1" style="font-size:11px;">
-            <span style="width:10px;height:10px;background:rgba(13,110,253,0.3);border:1px solid #0d6efd;border-radius:50%;display:inline-block;"></span> Billed
+            <span style="width:10px;height:10px;background:rgba(55,48,163,0.3);border:1px solid #3730A3;border-radius:50%;display:inline-block;"></span> Billed
           </span>
         </div>
       </div>
@@ -210,14 +210,15 @@ const fmt    = n => '$' + parseFloat(n||0).toLocaleString('en-US',{minimumFracti
 const fmtPct = n => parseFloat(n||0).toFixed(1) + '%';
 const esc    = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const methodLabels = {cash:'Cash',bank_transfer:'Bank Transfer',credit_card:'Credit Card',paypal:'PayPal',cheque:'Cheque',crypto:'Crypto',other:'Other'};
+// Matches includes/functions.php's getStatusColor() text colors.
 const statusColors = {
-  paid:      '#198754',
-  sent:      '#0dcaf0',
-  partial:   '#ffc107',
-  overdue:   '#dc3545',
-  draft:     '#6c757d',
-  cancelled: '#adb5bd',
-  voided:    '#7c3aed',
+  paid:      '#059669',
+  sent:      '#D97706',
+  partial:   '#D97706',
+  overdue:   '#E11D48',
+  draft:     '#64748B',
+  cancelled: '#64748B',
+  voided:    '#64748B',
 };
 
 function loadReport() {
@@ -268,8 +269,8 @@ function renderCharts(monthly, status) {
     data:{
       labels: monthly.map(r=>r.label),
       datasets:[
-        {label:'Collected',data:monthly.map(r=>parseFloat(r.revenue)),backgroundColor:'rgba(25,135,84,0.85)',borderRadius:5,borderSkipped:false},
-        {label:'Billed',data:monthly.map(r=>parseFloat(r.billed)),backgroundColor:'rgba(13,110,253,0.12)',borderColor:'rgba(13,110,253,0.4)',borderWidth:1,borderRadius:5,borderSkipped:false}
+        {label:'Collected',data:monthly.map(r=>parseFloat(r.revenue)),backgroundColor:'rgba(5,150,105,0.85)',borderRadius:5,borderSkipped:false},
+        {label:'Billed',data:monthly.map(r=>parseFloat(r.billed)),backgroundColor:'rgba(55,48,163,0.12)',borderColor:'rgba(55,48,163,0.4)',borderWidth:1,borderRadius:5,borderSkipped:false}
       ]
     },
     options:{
@@ -303,7 +304,7 @@ function renderCharts(monthly, status) {
       labels:fs.map(s=>s.status),
       datasets:[{
         data:fs.map(s=>parseInt(s.cnt)),
-        backgroundColor:fs.map(s=>statusColors[s.status]||'#adb5bd'),
+        backgroundColor:fs.map(s=>statusColors[s.status]||'#64748B'),
         borderWidth:2,
         hoverOffset:6
       }]
@@ -322,7 +323,7 @@ function renderCharts(monthly, status) {
     <div class="d-flex justify-content-between align-items-center mb-1">
       <span class="d-flex align-items-center gap-2 small">
         <span class="rounded-circle d-inline-block flex-shrink-0"
-              style="width:10px;height:10px;background:${statusColors[s.status]||'#adb5bd'};"></span>
+              style="width:10px;height:10px;background:${statusColors[s.status]||'#64748B'};"></span>
         ${s.status.charAt(0).toUpperCase()+s.status.slice(1)}
       </span>
       <span class="fw-semibold small">${s.cnt}</span>

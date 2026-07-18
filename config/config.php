@@ -47,6 +47,15 @@ define('UPLOAD_ALLOWED_TYPES', ['image/jpeg', 'image/png', 'image/webp']);
 // ── Pagination ────────────────────────────────────────────────
 define('ROWS_PER_PAGE', 15);
 
+// ── Company Contact Info (public site: Contact Us page, footer) ─
+// TODO: placeholder values — replace with the real business details.
+define('COMPANY_EMAIL',     'hello@invoiceflow.com');
+define('COMPANY_PHONE',     '+1 (555) 123-4567');
+define('COMPANY_INSTAGRAM', 'https://instagram.com/invoiceflow');
+define('COMPANY_FACEBOOK',  'https://facebook.com/invoiceflow');
+define('COMPANY_LINKEDIN',  'https://linkedin.com/company/invoiceflow');
+define('COMPANY_TWITTER',   'https://twitter.com/invoiceflow');
+
 // ── Error Reporting ───────────────────────────────────────────
 if (APP_ENV === 'development') {
     ini_set('display_errors',         1);

@@ -22,6 +22,10 @@ if (!$me) {
 // Are we in forced first-login password change mode?
 $forcePasswordChange = !empty($_SESSION['force_password_change']);
 
+$countStmt = $db->prepare("SELECT COUNT(*) FROM users WHERE account_id=:aid");
+$countStmt->execute([':aid'=>(int)$_SESSION['account_id']]);
+$remainingUsers = (int) $countStmt->fetchColumn();
+
 // Handle POST
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
@@ -35,16 +39,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'avatar') {
         if (isset($_FILES['avatar']) && $_FILES['avatar']['error'] === UPLOAD_ERR_OK) {
             $file    = $_FILES['avatar'];
-            $allowed = ['image/png','image/jpeg','image/gif','image/webp'];
             $maxSize = 1 * 1024 * 1024; // 1MB
 
-            if (!in_array($file['type'], $allowed, true)) {
-                setFlash('danger','Invalid file type. Use PNG, JPG, GIF, or WebP.');
-            } elseif ($file['size'] > $maxSize) {
-                setFlash('danger','Avatar must be under 1MB.');
+            // Validated by real decoded image content, not the client-supplied
+            // Content-Type header or filename extension (both attacker-controlled).
+            $ext = validateUploadedImage($file, $maxSize, [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP]);
+
+            if ($ext === null) {
+                setFlash('danger','Invalid image. Use a genuine PNG, JPG, GIF, or WebP file under 1MB.');
             } else {
-                $ext      = pathinfo($file['name'], PATHINFO_EXTENSION);
-                $filename = 'avatar_' . $userId . '_' . time() . '.' . $ext;
+                $filename = 'avatar_' . $userId . '_' . time() . $ext;
                 $dir      = __DIR__ . '/../assets/uploads/avatars/';
                 if (!is_dir($dir)) {
                     mkdir($dir, 0755, true);
@@ -80,7 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (!$mePwd) {
             setFlash('danger','User not found.');
-            redirect('/auth/login.php');
+            redirect('/index.php');
         }
 
         // If NOT in forced-first-login mode, require current password check
@@ -119,6 +123,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/dashboard/index.php');
     }
 
+    // ── Delete own account ──────────────────────────────────
+    if ($action === 'delete_account') {
+        $confirmEmail    = trim($_POST['confirm_email'] ?? '');
+        $confirmPassword = $_POST['confirm_password_delete'] ?? '';
+
+        $userRow = $db->prepare("SELECT email, password FROM users WHERE id=:id");
+        $userRow->execute([':id'=>$userId]);
+        $meAuth = $userRow->fetch();
+
+        if (!$meAuth || strcasecmp($confirmEmail, $meAuth['email']) !== 0 || !password_verify($confirmPassword, $meAuth['password'])) {
+            setFlash('danger','Email or password did not match. Account not deleted.');
+            redirect('/users/profile.php');
+        }
+
+        $accountId = (int) $_SESSION['account_id'];
+
+        if ($remainingUsers <= 1) {
+            // Last user on the account — erase all its data. payments and
+            // invoices are deleted explicitly first: payments.invoice_id
+            // and invoices.customer_id are RESTRICT (not CASCADE), so a
+            // single DELETE FROM accounts fails with a FK violation the
+            // moment the account has any real invoice/payment history.
+            $db->beginTransaction();
+            try {
+                $db->prepare("DELETE FROM payments WHERE account_id=:aid")->execute([':aid'=>$accountId]);
+                $db->prepare("DELETE FROM invoices WHERE account_id=:aid")->execute([':aid'=>$accountId]);
+                $db->prepare("DELETE FROM accounts WHERE id=:aid")->execute([':aid'=>$accountId]);
+                $db->commit();
+            } catch (\Exception $e) {
+                $db->rollBack();
+                error_log('[InvoiceFlow][DeleteAccount] ' . $e->getMessage());
+                setFlash('danger','Something went wrong deleting your account. Please try again.');
+                redirect('/users/profile.php');
+            }
+        } else {
+            $db->prepare("DELETE FROM users WHERE id=:id")->execute([':id'=>$userId]);
+        }
+
+        session_unset();
+        session_destroy();
+        setFlash('success','Your account has been deleted.');
+        redirect('/index.php');
+    }
+
+    // ── Newsletter opt-in/out ───────────────────────────────
+    if ($action === 'newsletter') {
+        $optIn = isset($_POST['newsletter_opt_in']) ? 1 : 0;
+        $db->prepare("UPDATE users SET newsletter_opt_in=:v, updated_at=NOW() WHERE id=:id")
+           ->execute([':v'=>$optIn, ':id'=>$userId]);
+        setFlash('success', $optIn ? 'You are subscribed to the newsletter.' : 'You have been unsubscribed from the newsletter.');
+        redirect('/users/profile.php');
+    }
+
     // ── Update profile ────────────────────────────────────
     $name  = trim($_POST['name']  ?? '');
     $email = trim($_POST['email'] ?? '');
@@ -132,8 +189,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/users/profile.php');
     }
 
-    $exists = $db->prepare("SELECT id FROM users WHERE email=:e AND id!=:id");
-    $exists->execute([':e'=>$email,':id'=>$userId]);
+    $exists = $db->prepare("SELECT id FROM users WHERE email=:e AND id!=:id AND account_id=:aid");
+    $exists->execute([':e'=>$email,':id'=>$userId,':aid'=>(int)$_SESSION['account_id']]);
     if ($exists->fetch()) {
         setFlash('danger','That email is already in use.');
         redirect('/users/profile.php');
@@ -274,7 +331,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <!-- Change password -->
-    <div class="card border-0 shadow-sm">
+    <div class="card border-0 shadow-sm mb-4">
       <div class="card-header bg-white border-0 pt-3 pb-0">
         <h6 class="fw-bold mb-0">
           <i class="bi bi-lock me-2 text-primary"></i>
@@ -317,6 +374,48 @@ require_once __DIR__ . '/../includes/header.php';
       </div>
     </div>
 
+    <!-- Preferences -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white border-0 pt-3 pb-0">
+        <h6 class="fw-bold mb-0"><i class="bi bi-bell me-2 text-primary"></i>Preferences</h6>
+      </div>
+      <div class="card-body">
+        <form method="POST">
+          <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">
+          <input type="hidden" name="action" value="newsletter">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="newsletterOptIn"
+                   name="newsletter_opt_in" <?= !empty($me['newsletter_opt_in']) ? 'checked' : '' ?>
+                   onchange="this.form.submit()">
+            <label class="form-check-label small" for="newsletterOptIn">
+              Receive product updates and news by email
+            </label>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Danger Zone -->
+    <div class="card border border-danger border-opacity-25 shadow-sm">
+      <div class="card-header bg-white border-0 pt-3 pb-0">
+        <h6 class="fw-bold mb-0 text-danger"><i class="bi bi-exclamation-triangle me-2"></i>Danger Zone</h6>
+      </div>
+      <div class="card-body">
+        <p class="text-muted small mb-3">
+          Deleting your account is <strong>permanent and cannot be undone</strong>.
+          <?php if ($remainingUsers <= 1): ?>
+            Since you are the only user on this account, this will permanently erase
+            <strong>all business data</strong> &mdash; invoices, customers, products, and payment records.
+          <?php else: ?>
+            Your login will be removed. Other team members on this account and its business data will remain.
+          <?php endif; ?>
+        </p>
+        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteAccountModal">
+          <i class="bi bi-trash3 me-1"></i> Delete My Account
+        </button>
+      </div>
+    </div>
+
   </div>
 </div>
 
@@ -344,6 +443,48 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="modal-footer border-0 pt-0">
           <button type="button" class="btn btn-light border btn-sm" data-bs-dismiss="modal">Cancel</button>
           <button type="submit" class="btn btn-primary btn-sm">Upload</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Account Modal -->
+<div class="modal fade" id="deleteAccountModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-bold text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Delete Account</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST">
+        <div class="modal-body">
+          <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">
+          <input type="hidden" name="action" value="delete_account">
+
+          <div class="alert alert-danger small">
+            <strong>This action is permanent and cannot be undone.</strong>
+            <?php if ($remainingUsers <= 1): ?>
+              All invoices, customers, products, and payment records on this account will be permanently erased.
+            <?php else: ?>
+              Your login will be permanently removed. Other team members will keep access to the account.
+            <?php endif; ?>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Confirm your email address</label>
+            <input type="email" name="confirm_email" class="form-control" placeholder="<?= e($me['email']) ?>" required>
+          </div>
+          <div class="mb-1">
+            <label class="form-label fw-semibold small">Confirm your password</label>
+            <input type="password" name="confirm_password_delete" class="form-control" required>
+          </div>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-light border btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger btn-sm">
+            <i class="bi bi-trash3 me-1"></i> Permanently Delete My Account
+          </button>
         </div>
       </form>
     </div>

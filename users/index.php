@@ -7,15 +7,16 @@ require_once __DIR__ . '/../config/app.php';
 requireLogin();
 requireAdmin(); // Only admins can manage users
 
-$db = Database::getInstance();
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 // Search / filter
 $search = trim($_GET['search'] ?? '');
 $role   = $_GET['role']   ?? '';
 $status = $_GET['status'] ?? '';
 
-$where  = ['1=1'];
-$params = [];
+$where  = ['u.account_id = :account_id'];
+$params = [':account_id' => $accountId];
 
 if ($search) {
     $where[]          = '(u.name LIKE :s OR u.email LIKE :s2)';
@@ -32,10 +33,21 @@ if ($status === 'inactive') { $where[] = 'u.is_active = 0'; }
 $whereStr = implode(' AND ', $where);
 
 // Counts
-$total    = $db->query("SELECT COUNT(*) FROM users")->fetchColumn();
-$admins   = $db->query("SELECT COUNT(*) FROM users WHERE role='admin'")->fetchColumn();
-$staff    = $db->query("SELECT COUNT(*) FROM users WHERE role='staff'")->fetchColumn();
-$inactive = $db->query("SELECT COUNT(*) FROM users WHERE is_active=0")->fetchColumn();
+$countBase = $db->prepare("SELECT COUNT(*) FROM users WHERE account_id = :aid");
+$countBase->execute([':aid' => $accountId]);
+$total = $countBase->fetchColumn();
+
+$admins = $db->prepare("SELECT COUNT(*) FROM users WHERE account_id = :aid AND role='admin'");
+$admins->execute([':aid' => $accountId]);
+$admins = $admins->fetchColumn();
+
+$staff = $db->prepare("SELECT COUNT(*) FROM users WHERE account_id = :aid AND role='staff'");
+$staff->execute([':aid' => $accountId]);
+$staff = $staff->fetchColumn();
+
+$inactive = $db->prepare("SELECT COUNT(*) FROM users WHERE account_id = :aid AND is_active=0");
+$inactive->execute([':aid' => $accountId]);
+$inactive = $inactive->fetchColumn();
 
 // Paginate
 $perPage = 15;
@@ -450,7 +462,7 @@ document.getElementById('addUserForm').addEventListener('submit', function(e) {
           timer:1500, showConfirmButton:false, position:'top-end', toast:true
         }).then(() => location.reload());
       } else {
-        Swal.fire({ icon:'error', title:'Error', text:d.message, confirmButtonColor:'#667eea' });
+        Swal.fire({ icon:'error', title:'Error', text:d.message, confirmButtonColor:'#3730A3' });
       }
     }).catch(() => { btn.disabled = false; });
 });
@@ -481,7 +493,7 @@ document.getElementById('editUserForm').addEventListener('submit', function(e) {
           timer:1500, showConfirmButton:false, position:'top-end', toast:true
         }).then(() => location.reload());
       } else {
-        Swal.fire({ icon:'error', title:'Error', text:d.message, confirmButtonColor:'#667eea' });
+        Swal.fire({ icon:'error', title:'Error', text:d.message, confirmButtonColor:'#3730A3' });
       }
     }).catch(() => { btn.disabled = false; });
 });
@@ -493,7 +505,7 @@ function toggleStatus(id, current, name) {
     icon: 'question', title: action + ' ' + name + '?',
     text: current ? 'This user will no longer be able to log in.'
                   : 'This user will regain access to InvoiceFlow.',
-    showCancelButton: true, confirmButtonColor: '#667eea',
+    showCancelButton: true, confirmButtonColor: '#3730A3',
     confirmButtonText: 'Yes, ' + action, reverseButtons: true,
   }).then(r => {
     if (!r.isConfirmed) return;

@@ -45,9 +45,11 @@ $currentPage = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
                 <span class="nav-text">Invoices</span>
                 <?php
                 // Show overdue count badge
-                $overdueCount = (int) Database::getInstance()
-                    ->query("SELECT COUNT(*) FROM invoices WHERE status = 'overdue'")
-                    ->fetchColumn();
+                $overdueStmt = Database::getInstance()->prepare(
+                    "SELECT COUNT(*) FROM invoices WHERE account_id = :aid AND status = 'overdue'"
+                );
+                $overdueStmt->execute([':aid' => (int) $_SESSION['account_id']]);
+                $overdueCount = (int) $overdueStmt->fetchColumn();
                 if ($overdueCount > 0):
                 ?>
                 <span class="badge bg-danger ms-auto rounded-pill"><?= $overdueCount ?></span>

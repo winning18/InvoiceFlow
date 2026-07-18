@@ -22,12 +22,12 @@ if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
 
 // ── Sanitize inputs ───────────────────────────────────────────
 $productId     = (int) ($_POST['product_id']    ?? 0);
-$name          = trim($_POST['name']            ?? '');
-$category      = trim($_POST['category']        ?? '');
+$name          = capLen(trim($_POST['name']     ?? ''), 150);
+$category      = capLen(trim($_POST['category'] ?? ''), 100);
 $description   = trim($_POST['description']     ?? '');
 $price         = (float) ($_POST['price']       ?? 0);
 $stockQuantity = (int)   ($_POST['stock_quantity'] ?? 0);
-$unit          = trim($_POST['unit']            ?? 'pcs');
+$unit          = capLen(trim($_POST['unit']     ?? 'pcs'), 50);
 $taxRate       = (float) ($_POST['tax_rate']    ?? 10.00);
 $isActive      = (int)   ($_POST['is_active']   ?? 1);
 
@@ -55,29 +55,19 @@ if (!is_dir($uploadDir)) {
 }
 
 if (!empty($_FILES['product_image']['name'])) {
-    $file     = $_FILES['product_image'];
-    $allowed  = ['image/jpeg', 'image/png', 'image/webp'];
-    $maxSize  = 2097152; // 2MB
+    $file    = $_FILES['product_image'];
+    $maxSize = 2097152; // 2MB
 
-    if (!in_array($file['type'], $allowed)) {
+    // Validated by real decoded image content, not the client-supplied
+    // Content-Type header or filename extension (both attacker-controlled).
+    $ext = validateUploadedImage($file, $maxSize, [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP]);
+    if ($ext === null) {
         echo json_encode(['success' => false,
-            'message' => 'Invalid image type. Use JPG, PNG or WebP.']);
-        exit;
-    }
-    if ($file['size'] > $maxSize) {
-        echo json_encode(['success' => false,
-            'message' => 'Image too large. Maximum size is 2MB.']);
-        exit;
-    }
-    if ($file['error'] !== UPLOAD_ERR_OK) {
-        echo json_encode(['success' => false,
-            'message' => 'Image upload failed. Please try again.']);
+            'message' => 'Invalid image. Use a genuine JPG, PNG or WebP file under 2MB.']);
         exit;
     }
 
-    // Generate unique filename
-    $ext       = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-    $imageName = uniqid('prod_', true) . '.' . $ext;
+    $imageName = uniqid('prod_', true) . $ext;
 
     if (!move_uploaded_file($file['tmp_name'], $uploadDir . $imageName)) {
         echo json_encode(['success' => false,
@@ -86,16 +76,17 @@ if (!empty($_FILES['product_image']['name'])) {
     }
 }
 
-$db = Database::getInstance();
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 try {
     if ($productId > 0) {
         // ── UPDATE existing product ───────────────────────────
         // Check product exists
         $check = $db->prepare(
-            "SELECT id, product_image FROM products WHERE id = :id"
+            "SELECT id, product_image FROM products WHERE id = :id AND account_id = :aid"
         );
-        $check->execute([':id' => $productId]);
+        $check->execute([':id' => $productId, ':aid' => $accountId]);
         $existing = $check->fetch();
 
         if (!$existing) {
@@ -126,7 +117,7 @@ try {
                 tax_rate       = :tax_rate,
                 is_active      = :is_active,
                 product_image  = :product_image
-             WHERE id = :id"
+             WHERE id = :id AND account_id = :aid"
         );
         $stmt->execute([
             ':name'           => $name,
@@ -139,6 +130,7 @@ try {
             ':is_active'      => $isActive,
             ':product_image'  => $finalImage,
             ':id'             => $productId,
+            ':aid'            => $accountId,
         ]);
 
         echo json_encode([
@@ -150,15 +142,16 @@ try {
         // ── INSERT new product ────────────────────────────────
         $stmt = $db->prepare(
             "INSERT INTO products
-                (name, category, description, price,
+                (account_id, name, category, description, price,
                  stock_quantity, unit, tax_rate,
                  is_active, product_image)
              VALUES
-                (:name, :category, :description, :price,
+                (:aid, :name, :category, :description, :price,
                  :stock_quantity, :unit, :tax_rate,
                  :is_active, :product_image)"
         );
         $stmt->execute([
+            ':aid'            => $accountId,
             ':name'           => $name,
             ':category'       => $category ?: null,
             ':description'    => $description ?: null,

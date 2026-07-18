@@ -27,15 +27,16 @@ if ($invoiceId <= 0 || !in_array($status, $valid, true)) {
     exit;
 }
 
-$db = Database::getInstance();
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 try {
     $inv = $db->prepare("
         SELECT invoice_number, total
         FROM invoices
-        WHERE id = :id
+        WHERE id = :id AND account_id = :aid
     ");
-    $inv->execute([':id' => $invoiceId]);
+    $inv->execute([':id' => $invoiceId, ':aid' => $accountId]);
     $row = $inv->fetch();
 
     if (!$row) {
@@ -49,7 +50,7 @@ try {
     };
 
     $voidReason = ($status === 'voided')
-        ? (trim($_POST['void_reason'] ?? '') ?: null)
+        ? (mb_substr(trim($_POST['void_reason'] ?? ''), 0, 255) ?: null)
         : null;
 
     $db->prepare("
@@ -57,12 +58,13 @@ try {
         SET status = :status,
             balance_due = :balance_due,
             void_reason = :void_reason
-        WHERE id = :id
+        WHERE id = :id AND account_id = :aid
     ")->execute([
         ':status'      => $status,
         ':balance_due' => $balanceDue,
         ':void_reason' => $voidReason,
         ':id'          => $invoiceId,
+        ':aid'         => $accountId,
     ]);
 
     echo json_encode([

@@ -19,8 +19,9 @@ if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
     exit;
 }
 
-$db     = Database::getInstance();
-$preset = $_POST['preset'] ?? 'year';
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
+$preset    = $_POST['preset'] ?? 'year';
 
 // ── Date Range ────────────────────────────────────────────────
 switch ($preset) {
@@ -68,13 +69,13 @@ $kpi = $db->prepare("
         , 0) AS collection_rate
 
     FROM invoices
-    WHERE issue_date BETWEEN :from AND :to
+    WHERE account_id = :aid AND issue_date BETWEEN :from AND :to
 ");
-$kpi->execute([':from' => $dateFrom, ':to' => $dateTo]);
+$kpi->execute([':aid' => $accountId, ':from' => $dateFrom, ':to' => $dateTo]);
 $kpiData = $kpi->fetch(PDO::FETCH_ASSOC);
 
 // ── Monthly Revenue (last 12 months, fixed window) ────────────
-$monthly = $db->query("
+$monthly = $db->prepare("
     SELECT
         DATE_FORMAT(issue_date, '%Y-%m')  AS month,
         DATE_FORMAT(issue_date, '%b %Y')  AS label,
@@ -83,21 +84,22 @@ $monthly = $db->query("
         COALESCE(SUM(CASE WHEN status NOT IN ('cancelled','voided','draft') THEN total ELSE 0 END), 0)
             AS billed
     FROM invoices
-    WHERE issue_date >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
+    WHERE account_id = :aid AND issue_date >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
     GROUP BY DATE_FORMAT(issue_date, '%Y-%m')
     ORDER BY month ASC
 ");
+$monthly->execute([':aid' => $accountId]);
 $monthlyData = $monthly->fetchAll(PDO::FETCH_ASSOC);
 
 // ── Invoice Status Breakdown ───────────────────────────────────
 $status = $db->prepare("
     SELECT status, COUNT(*) AS cnt, COALESCE(SUM(total), 0) AS total
     FROM invoices
-    WHERE issue_date BETWEEN :from AND :to
+    WHERE account_id = :aid AND issue_date BETWEEN :from AND :to
       AND status NOT IN ('voided')
     GROUP BY status
 ");
-$status->execute([':from' => $dateFrom, ':to' => $dateTo]);
+$status->execute([':aid' => $accountId, ':from' => $dateFrom, ':to' => $dateTo]);
 $statusData = $status->fetchAll(PDO::FETCH_ASSOC);
 
 // ── Top Products / Services ───────────────────────────────────
@@ -109,13 +111,13 @@ $products = $db->prepare("
     FROM invoice_items ii
     LEFT JOIN products p ON p.id  = ii.product_id
     JOIN  invoices     i ON i.id  = ii.invoice_id
-    WHERE i.issue_date BETWEEN :from AND :to
+    WHERE i.account_id = :aid AND i.issue_date BETWEEN :from AND :to
       AND i.status NOT IN ('cancelled','draft','voided')
     GROUP BY COALESCE(p.name, ii.description)
     ORDER BY revenue DESC
     LIMIT 8
 ");
-$products->execute([':from' => $dateFrom, ':to' => $dateTo]);
+$products->execute([':aid' => $accountId, ':from' => $dateFrom, ':to' => $dateTo]);
 $productsData = $products->fetchAll(PDO::FETCH_ASSOC);
 
 // ── Top Customers ─────────────────────────────────────────────
@@ -128,13 +130,13 @@ $customers = $db->prepare("
         COALESCE(SUM(CASE WHEN i.status = 'paid' THEN i.total ELSE 0 END), 0) AS total_paid
     FROM invoices  i
     JOIN customers c ON c.id = i.customer_id
-    WHERE i.issue_date BETWEEN :from AND :to
+    WHERE i.account_id = :aid AND i.issue_date BETWEEN :from AND :to
       AND i.status NOT IN ('cancelled','voided')
     GROUP BY c.id
     ORDER BY total_billed DESC
     LIMIT 8
 ");
-$customers->execute([':from' => $dateFrom, ':to' => $dateTo]);
+$customers->execute([':aid' => $accountId, ':from' => $dateFrom, ':to' => $dateTo]);
 $customersData = $customers->fetchAll(PDO::FETCH_ASSOC);
 
 // ── Payment Methods ───────────────────────────────────────────
@@ -145,12 +147,12 @@ $methods = $db->prepare("
         COALESCE(SUM(p.amount), 0) AS total
     FROM payments  p
     JOIN invoices  i ON i.id = p.invoice_id
-    WHERE p.payment_date BETWEEN :from AND :to
+    WHERE p.account_id = :aid AND p.payment_date BETWEEN :from AND :to
       AND i.status != 'voided'
     GROUP BY p.method
     ORDER BY total DESC
 ");
-$methods->execute([':from' => $dateFrom, ':to' => $dateTo]);
+$methods->execute([':aid' => $accountId, ':from' => $dateFrom, ':to' => $dateTo]);
 $methodsData = $methods->fetchAll(PDO::FETCH_ASSOC);
 
 // ── Recent Payments ───────────────────────────────────────────
@@ -164,12 +166,12 @@ $recent = $db->prepare("
     FROM payments  p
     JOIN invoices  i ON i.id = p.invoice_id
     JOIN customers c ON c.id = i.customer_id
-    WHERE p.payment_date BETWEEN :from AND :to
+    WHERE p.account_id = :aid AND p.payment_date BETWEEN :from AND :to
       AND i.status != 'voided'
     ORDER BY p.payment_date DESC
     LIMIT 10
 ");
-$recent->execute([':from' => $dateFrom, ':to' => $dateTo]);
+$recent->execute([':aid' => $accountId, ':from' => $dateFrom, ':to' => $dateTo]);
 $recentData = $recent->fetchAll(PDO::FETCH_ASSOC);
 
 // ── Response ──────────────────────────────────────────────────

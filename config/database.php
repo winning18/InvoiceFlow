@@ -220,7 +220,7 @@ class Database
                     color: #495057;
                     font-size: .875rem;
                 }
-                .checklist li::before { content: '→ '; color: #667eea; font-weight: 700; }
+                .checklist li::before { content: '→ '; color: #3730A3; font-weight: 700; }
                 .footer {
                     margin-top: 1.5rem;
                     font-size: .75rem;

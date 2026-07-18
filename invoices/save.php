@@ -19,23 +19,26 @@ if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
 
 // ── Inputs ────────────────────────────────────────────────────
 $userId        = (int)   ($_SESSION['user_id']     ?? 0);
+$accountId     = (int)   ($_SESSION['account_id']  ?? 0);
 $customerId    = (int)   ($_POST['customer_id']    ?? 0);
 $issueDate     = trim($_POST['issue_date']         ?? '');
 $dueDate       = trim($_POST['due_date']           ?? '');
 $status        = trim($_POST['status']             ?? 'draft');
+$currency      = strtoupper(trim($_POST['currency'] ?? ''));
 $notes         = trim($_POST['notes']              ?? '');
 $internalNotes = trim($_POST['terms']              ?? '');
-$subtotal      = (float) ($_POST['subtotal']       ?? 0);
-$taxAmount     = (float) ($_POST['tax_amount']     ?? 0);
-$discountCalc  = (float) ($_POST['discount_calc']  ?? 0);
-$total         = (float) ($_POST['total']          ?? 0);
+$subtotal      = max(0, (float) ($_POST['subtotal']      ?? 0));
+$taxAmount     = max(0, (float) ($_POST['tax_amount']     ?? 0));
+$discountCalc  = max(0, (float) ($_POST['discount_calc']  ?? 0));
+$total         = max(0, (float) ($_POST['total']          ?? 0));
 $items         = $_POST['items'] ?? [];
 
 // ── Always generate fresh invoice number server-side ──────────
-$invoiceNumber = generateInvoiceNumber();
+$invoiceNumber = generateInvoiceNumber($accountId);
 
 $validStatuses = ['draft','sent','paid','partial','overdue','cancelled'];
 if (!in_array($status, $validStatuses)) $status = 'draft';
+if (!preg_match('/^[A-Z]{3}$/', $currency)) $currency = getSetting('default_currency', 'USD', $accountId);
 
 // ── Validation ────────────────────────────────────────────────
 if ($userId <= 0) {
@@ -44,6 +47,12 @@ if ($userId <= 0) {
 }
 if ($customerId <= 0) {
     echo json_encode(['success'=>false,'message'=>'Please select a customer.']);
+    exit;
+}
+$custCheck = Database::getInstance()->prepare("SELECT id FROM customers WHERE id = :id AND account_id = :aid");
+$custCheck->execute([':id' => $customerId, ':aid' => $accountId]);
+if (!$custCheck->fetch()) {
+    echo json_encode(['success'=>false,'message'=>'Customer not found.']);
     exit;
 }
 if ($issueDate === '' || $dueDate === '') {
@@ -56,15 +65,21 @@ if (empty($items)) {
 }
 
 // ── Clean line items ──────────────────────────────────────────
+$ownProductIds = Database::getInstance()
+    ->prepare("SELECT id FROM products WHERE account_id = :aid");
+$ownProductIds->execute([':aid' => $accountId]);
+$ownProductIds = $ownProductIds->fetchAll(PDO::FETCH_COLUMN);
+
 $cleanItems = [];
 foreach ($items as $item) {
     $productId    = (int)   ($item['product_id'] ?? 0);
     $description  = trim($item['description']    ?? '');
-    $unitPrice    = (float) ($item['unit_price'] ?? 0);
+    $unitPrice    = max(0, (float) ($item['unit_price'] ?? 0));
     $quantity     = (float) ($item['quantity']   ?? 0);
-    $itemDiscount = (float) ($item['discount']   ?? 0);
-    $itemTotal    = round($unitPrice * $quantity - $itemDiscount, 2);
-    if ($productId <= 0 || $quantity <= 0) continue;
+    $rawSubtotal  = $unitPrice * $quantity;
+    $itemDiscount = max(0, min((float) ($item['discount'] ?? 0), $rawSubtotal));
+    $itemTotal    = round($rawSubtotal - $itemDiscount, 2);
+    if ($productId <= 0 || $quantity <= 0 || !in_array($productId, $ownProductIds, true)) continue;
     $cleanItems[] = [
         'productId'   => $productId,
         'description' => $description,
@@ -88,24 +103,26 @@ try {
     // ── Insert invoice ────────────────────────────────────────
     $stmt = $db->prepare("
         INSERT INTO invoices (
-            user_id, customer_id, invoice_number,
-            issue_date, due_date, status,
+            account_id, user_id, customer_id, invoice_number,
+            issue_date, due_date, status, currency,
             subtotal, tax_amount, discount,
             total, balance_due, notes, internal_notes
         ) VALUES (
-            :user_id, :customer_id, :invoice_number,
-            :issue_date, :due_date, :status,
+            :account_id, :user_id, :customer_id, :invoice_number,
+            :issue_date, :due_date, :status, :currency,
             :subtotal, :tax_amount, :discount,
             :total, :balance_due, :notes, :internal_notes
         )
     ");
     $stmt->execute([
+        ':account_id'     => $accountId,
         ':user_id'        => $userId,
         ':customer_id'    => $customerId,
         ':invoice_number' => $invoiceNumber,
         ':issue_date'     => $issueDate,
         ':due_date'       => $dueDate,
         ':status'         => $status,
+        ':currency'       => $currency,
         ':subtotal'       => round($subtotal,     2),
         ':tax_amount'     => round($taxAmount,    2),
         ':discount'       => round($discountCalc, 2),

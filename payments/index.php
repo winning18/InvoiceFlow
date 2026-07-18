@@ -6,7 +6,8 @@
 require_once __DIR__ . '/../config/app.php';
 requireLogin();
 
-$db = Database::getInstance();
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 // Pagination
 $perPage = 20;
@@ -19,8 +20,8 @@ $method    = trim($_GET['method']  ?? '');
 $dateFrom  = trim($_GET['from']    ?? '');
 $dateTo    = trim($_GET['to']      ?? '');
 
-$where  = ['1=1'];
-$params = [];
+$where  = ['p.account_id = :account_id'];
+$params = [':account_id' => $accountId];
 
 if ($search !== '') {
     $where[]          = "(i.invoice_number LIKE :search OR c.name LIKE :search2 OR p.reference LIKE :search3)";

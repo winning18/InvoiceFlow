@@ -8,6 +8,7 @@ requireLogin();
 
 $pageTitle = 'Customers';
 $db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 // ── Pagination + Search ───────────────────────────────────────
 $search    = trim($_GET['search']   ?? '');
@@ -17,8 +18,8 @@ $limit     = ROWS_PER_PAGE;
 $offset    = ($page - 1) * $limit;
 
 // Build WHERE
-$where  = "WHERE 1=1";
-$params = [];
+$where  = "WHERE c.account_id = :account_id";
+$params = [':account_id' => $accountId];
 
 if ($search !== '') {
     $where .= " AND (
@@ -70,7 +71,7 @@ $stmt->execute();
 $customers = $stmt->fetchAll();
 
 // KPI counts
-$kpi = $db->query("
+$kpiStmt = $db->prepare("
     SELECT
         COUNT(*)                          AS total,
         SUM(is_active = 1)                AS active,
@@ -78,10 +79,14 @@ $kpi = $db->query("
         COALESCE(SUM(
             (SELECT COALESCE(SUM(total),0)
              FROM invoices WHERE customer_id = customers.id
+               AND account_id = :account_id2
                AND status = 'paid')
         ),0)                              AS total_revenue
     FROM customers
-")->fetch();
+    WHERE account_id = :account_id
+");
+$kpiStmt->execute([':account_id' => $accountId, ':account_id2' => $accountId]);
+$kpi = $kpiStmt->fetch();
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -242,7 +247,7 @@ require_once __DIR__ . '/../includes/header.php';
                                             justify-content-center fw-bold text-white
                                             flex-shrink-0"
                                      style="width:36px;height:36px;font-size:0.8rem;
-                                            background:linear-gradient(135deg,#667eea,#764ba2);">
+                                            background:linear-gradient(135deg,#3730A3,#4338CA);">
                                     <?= strtoupper(substr($c['name'], 0, 1)) ?>
                                 </div>
                                 <div>
@@ -471,10 +476,14 @@ require_once __DIR__ . '/../includes/header.php';
                                    for="c_phone">
                                 Phone Number
                             </label>
-                            <input type="tel" id="c_phone" name="phone"
-                                   class="form-control rounded-3"
-                                   placeholder="e.g. +1-212-555-0101"
-                                   maxlength="30">
+                            <div class="input-group">
+                                <span class="input-group-text" data-geo="dial" data-geo-group="cust">+__</span>
+                                <input type="tel" id="c_phone" class="form-control rounded-3"
+                                       data-geo="phone" data-geo-group="cust"
+                                       placeholder="20 123 4567" maxlength="30">
+                                <input type="hidden" id="c_phone_hidden" name="phone"
+                                       data-geo="phone-hidden" data-geo-group="cust">
+                            </div>
                         </div>
 
                     </div>
@@ -510,33 +519,36 @@ require_once __DIR__ . '/../includes/header.php';
                                    maxlength="100">
                         </div>
 
-                        <!-- State -->
-                        <div class="col-6 col-md-4">
-                            <label class="form-label fw-medium small"
-                                   for="c_state">State</label>
-                            <input type="text" id="c_state" name="state"
-                                   class="form-control rounded-3"
-                                   placeholder="NY" maxlength="100">
-                        </div>
-
-                        <!-- ZIP -->
-                        <div class="col-6 col-md-4">
-                            <label class="form-label fw-medium small"
-                                   for="c_zip">ZIP Code</label>
-                            <input type="text" id="c_zip" name="zip"
-                                   class="form-control rounded-3"
-                                   placeholder="10001" maxlength="20">
-                        </div>
-
                         <!-- Country -->
                         <div class="col-12 col-md-6">
                             <label class="form-label fw-medium small"
                                    for="c_country">Country</label>
-                            <input type="text" id="c_country" name="country"
+                            <select id="c_country" name="country" class="form-select rounded-3"
+                                    data-geo="country" data-geo-group="cust">
+                                <?= renderCountrySelectOptions('United States') ?>
+                            </select>
+                        </div>
+
+                        <!-- State -->
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-medium small"
+                                   for="c_state">State</label>
+                            <select id="c_state_select" class="form-select rounded-3"
+                                    data-geo="state-select" data-geo-group="cust" style="display:none"></select>
+                            <input type="text" id="c_state" name="state"
                                    class="form-control rounded-3"
-                                   placeholder="United States"
-                                   maxlength="100"
-                                   value="United States">
+                                   data-geo="state-input" data-geo-group="cust"
+                                   placeholder="NY" maxlength="100">
+                        </div>
+
+                        <!-- ZIP -->
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-medium small"
+                                   for="c_zip">ZIP Code</label>
+                            <input type="text" id="c_zip" name="zip"
+                                   class="form-control rounded-3"
+                                   data-geo="zip" data-geo-group="cust"
+                                   placeholder="10001" maxlength="20">
                         </div>
 
                         <!-- Status -->
@@ -589,6 +601,8 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <!-- ── JS ────────────────────────────────────────────────── -->
+<?= renderGeoDataScript() ?>
+<script src="<?= APP_URL ?>/assets/js/geo-fields.js"></script>
 <script>
 const APP_URL = '<?= APP_URL ?>';
 
@@ -599,6 +613,8 @@ function openAddModal() {
     document.getElementById('customerForm').reset();
     document.getElementById('customer_id').value  = '';
     document.getElementById('c_country').value    = 'United States';
+    geoFieldsSetPhone('cust', '');
+    geoFieldsRefresh('cust');
     clearValidation();
 }
 
@@ -610,12 +626,14 @@ function openEditModal(c) {
     document.getElementById('c_name').value      = c.name;
     document.getElementById('c_company').value   = c.company;
     document.getElementById('c_email').value     = c.email;
-    document.getElementById('c_phone').value     = c.phone;
     document.getElementById('c_address').value   = c.address;
     document.getElementById('c_city').value      = c.city;
-    document.getElementById('c_state').value     = c.state;
-    document.getElementById('c_zip').value       = c.zip;
     document.getElementById('c_country').value   = c.country || 'United States';
+    geoFieldsRefresh('cust');     // rebuild state options for this country first...
+    document.getElementById('c_state_select').value = c.state || '';
+    document.getElementById('c_state').value         = c.state || '';
+    geoFieldsSetPhone('cust', c.phone || ''); // ...then split the saved phone into dial + local
+    document.getElementById('c_zip').value       = c.zip;
     document.getElementById('c_status').value    = c.is_active;
     document.getElementById('c_notes').value     = c.notes;
     clearValidation();
@@ -687,7 +705,7 @@ function saveCustomer() {
             Swal.fire({
                 icon: 'error', title: 'Error',
                 text: res.message ?? 'Something went wrong.',
-                confirmButtonColor: '#667eea'
+                confirmButtonColor: '#3730A3'
             });
         }
     })
@@ -697,7 +715,7 @@ function saveCustomer() {
         Swal.fire({
             icon: 'error', title: 'Network Error',
             text: 'Could not reach the server. Please try again.',
-            confirmButtonColor: '#667eea'
+            confirmButtonColor: '#3730A3'
         });
     });
 }
@@ -744,7 +762,7 @@ function deleteCustomer(id, name) {
                 Swal.fire({
                     icon: 'error', title: 'Cannot Delete',
                     text: res.message,
-                    confirmButtonColor: '#667eea'
+                    confirmButtonColor: '#3730A3'
                 });
             }
         });

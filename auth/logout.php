@@ -22,4 +22,4 @@ if (ini_get('session.use_cookies')) {
 setcookie('remember_email', '', time() - 3600, '/');
 
 session_destroy();
-redirect('/auth/login.php');
+redirect('/index.php');

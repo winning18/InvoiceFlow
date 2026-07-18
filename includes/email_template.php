@@ -21,7 +21,7 @@
 
         <!-- Header -->
         <tr>
-          <td style="background:linear-gradient(135deg,#667eea 0,#764ba2 100%);padding:32px 40px;text-align:center;">
+          <td style="background:linear-gradient(135deg,#3730A3 0,#4338CA 100%);padding:32px 40px;text-align:center;">
             <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:700;letter-spacing:-0.3px;">
               <?= htmlspecialchars($appName) ?>
             </h1>
@@ -34,7 +34,7 @@
         <!-- Invoice badge -->
         <tr>
           <td style="padding:32px 40px 0;text-align:center;">
-            <span style="display:inline-block;background:#f0f4ff;color:#667eea;font-size:13px;font-weight:700;padding:6px 20px;border-radius:99px;letter-spacing:.04em;">
+            <span style="display:inline-block;background:#f0f4ff;color:#3730A3;font-size:13px;font-weight:700;padding:6px 20px;border-radius:99px;letter-spacing:.04em;">
               INVOICE <?= htmlspecialchars($inv['invoice_number']) ?>
             </span>
           </td>
@@ -87,7 +87,7 @@
 
               <!-- Amount Due -->
               <tr>
-                <td style="padding:16px 20px;background:#667eea;">
+                <td style="padding:16px 20px;background:#3730A3;">
                   <table width="100%" cellpadding="0" cellspacing="0"><tr>
                     <td style="font-size:13px;color:rgba(255,255,255,.85);font-weight:600;">Amount Due</td>
                     <td align="right" style="font-size:20px;font-weight:700;color:#ffffff;">
@@ -112,14 +112,14 @@
               Pay securely with Card, Mobile Money, or Bank Transfer.
             </p>
             <a href="<?= htmlspecialchars($paymentUrl) ?>"
-               style="display:inline-block;background:#667eea;color:#ffffff;font-size:15px;font-weight:700;
+               style="display:inline-block;background:#3730A3;color:#ffffff;font-size:15px;font-weight:700;
                       padding:14px 40px;border-radius:8px;text-decoration:none;letter-spacing:.02em;">
               💳 Pay Now →
             </a>
             <p style="margin:12px 0 0;font-size:12px;color:#9ca3af;">
               Or copy this link:
               <a href="<?= htmlspecialchars($paymentUrl) ?>"
-                 style="color:#667eea;word-break:break-all;text-decoration:none;">
+                 style="color:#3730A3;word-break:break-all;text-decoration:none;">
                 <?= htmlspecialchars($paymentUrl) ?>
               </a>
             </p>

@@ -1,4 +1,3 @@
-$ cat > /tmp/invoiceflow_pay/pay/index.php << 'PHPEOF'
 <?php
 /**
  * InvoiceFlow - Public Payment Page
@@ -11,6 +10,16 @@ $payCfg   = require __DIR__ . '/../config/payment.php';
 $db       = Database::getInstance();
 $token    = trim($_GET['token'] ?? '');
 
+function renderError($title, $msg, $type = 'danger') {
+    return "<!DOCTYPE html><html><head><title>{$title}</title>
+    <link rel='stylesheet' href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css'>
+    </head><body class='bg-light d-flex align-items-center justify-content-center min-vh-100'>
+    <div class='text-center p-5'>
+    <div class='display-1 mb-3'>" . ($type==='success'?'✅':($type==='warning'?'⚠️':'❌')) . "</div>
+    <h3>{$title}</h3><p class='text-muted'>{$msg}</p>
+    </div></body></html>";
+}
+
 // ── Validate token ────────────────────────────────────────────
 if (!$token) { header('Location: ' . APP_URL); exit; }
 
@@ -19,12 +28,9 @@ $stmt = $db->prepare("
            c.name        AS customer_name,
            c.email       AS customer_email,
            c.phone       AS customer_phone,
-           c.address     AS customer_address,
-           s.business_name, s.logo, s.currency AS biz_currency,
-           s.email AS biz_email, s.phone AS biz_phone
+           c.address     AS customer_address
     FROM invoices i
     JOIN customers c ON c.id = i.customer_id
-    LEFT JOIN settings s ON 1=1
     WHERE i.payment_token = ? LIMIT 1
 ");
 $stmt->execute([$token]);
@@ -34,6 +40,13 @@ if (!$inv) {
     http_response_code(404);
     die(renderError('Invalid Payment Link', 'This payment link is invalid or has expired.'));
 }
+
+$invAccountId         = (int) $inv['account_id'];
+$inv['business_name'] = getSetting('business_name', APP_NAME, $invAccountId);
+$inv['logo']          = getSetting('business_logo', '', $invAccountId);
+$inv['biz_currency']  = getSetting('default_currency', $payCfg['default_currency'], $invAccountId);
+$inv['biz_email']     = getSetting('business_email', '', $invAccountId);
+$inv['biz_phone']     = getSetting('business_phone', '', $invAccountId);
 
 if ($inv['status'] === 'paid') {
     die(renderError('Already Paid', 'This invoice has already been fully paid. Thank you!', 'success'));
@@ -76,16 +89,6 @@ $reference = 'INV-' . $inv['id'] . '-' . strtoupper(bin2hex(random_bytes(6)));
 $callbackUrl = APP_URL . '/pay/verify.php?token=' . urlencode($token) . '&ref=' . $reference;
 
 $fmt = fn($n) => number_format((float)$n, 2);
-
-function renderError($title, $msg, $type = 'danger') {
-    return "<!DOCTYPE html><html><head><title>{$title}</title>
-    <link rel='stylesheet' href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css'>
-    </head><body class='bg-light d-flex align-items-center justify-content-center min-vh-100'>
-    <div class='text-center p-5'>
-    <div class='display-1 mb-3'>" . ($type==='success'?'✅':($type==='warning'?'⚠️':'❌')) . "</div>
-    <h3>{$title}</h3><p class='text-muted'>{$msg}</p>
-    </div></body></html>";
-}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -117,7 +120,7 @@ function renderError($title, $msg, $type = 'danger') {
   <!-- Brand Bar -->
   <div class="brand-bar text-white d-flex align-items-center gap-3">
     <?php if ($inv['logo']): ?>
-    <img src="<?= APP_URL . '/uploads/logos/' . htmlspecialchars($inv['logo']) ?>"
+    <img src="<?= APP_URL . '/' . htmlspecialchars($inv['logo']) ?>"
          alt="Logo" style="height:40px;border-radius:6px;background:#fff;padding:4px;">
     <?php else: ?>
     <div style="width:40px;height:40px;background:rgba(255,255,255,0.2);border-radius:8px;display:flex;align-items:center;justify-content:center;">
@@ -178,7 +181,7 @@ function renderError($title, $msg, $type = 'danger') {
           <tr>
             <td><?= htmlspecialchars($li['item_name']) ?></td>
             <td class="text-end"><?= $li['quantity'] ?></td>
-            <td class="text-end"><?= $fmt($li['amount']) ?></td>
+            <td class="text-end"><?= $fmt($li['total']) ?></td>
           </tr>
           <?php endforeach; ?>
           </tbody>
@@ -362,6 +365,3 @@ document.getElementById('payBtn').addEventListener('click', () => {
 </script>
 </body>
 </html>
-PHPEOF
-echo "pay/index.php done"
-pay/index.php done

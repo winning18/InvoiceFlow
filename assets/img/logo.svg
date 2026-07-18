@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="40" viewBox="0 0 160 40">
+  <defs>
+    <linearGradient id="ifGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#667eea"/>
+      <stop offset="100%" stop-color="#764ba2"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="2" width="36" height="36" rx="10" fill="url(#ifGrad)"/>
+  <path d="M11 11h14a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2-3-2-3 2V13a2 2 0 0 1 2-2z" fill="#fff" opacity="0.95"/>
+  <line x1="13.5" y1="16" x2="22.5" y2="16" stroke="#764ba2" stroke-width="1.4" stroke-linecap="round"/>
+  <line x1="13.5" y1="19.5" x2="22.5" y2="19.5" stroke="#764ba2" stroke-width="1.4" stroke-linecap="round"/>
+  <line x1="13.5" y1="23" x2="19" y2="23" stroke="#764ba2" stroke-width="1.4" stroke-linecap="round"/>
+  <text x="46" y="27" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="700" fill="#1a1a2e">Invoice<tspan fill="#667eea">Flow</tspan></text>
+</svg>

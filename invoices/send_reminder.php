@@ -23,6 +23,7 @@ if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
 
 $invoiceId = (int)($_POST['invoice_id'] ?? 0);
 $userId    = (int)($_SESSION['user_id'] ?? 0);
+$accountId = (int)($_SESSION['account_id'] ?? 0);
 
 if ($invoiceId <= 0) { echo json_encode(['success'=>false,'message'=>'Invalid invoice.']); exit; }
 
@@ -33,9 +34,9 @@ $stmt = $db->prepare("
            c.company AS customer_company
     FROM invoices i
     JOIN customers c ON c.id = i.customer_id
-    WHERE i.id = :id
+    WHERE i.id = :id AND i.account_id = :aid
 ");
-$stmt->execute([':id' => $invoiceId]);
+$stmt->execute([':id' => $invoiceId, ':aid' => $accountId]);
 $inv = $stmt->fetch();
 
 if (!$inv)                              { echo json_encode(['success'=>false,'message'=>'Invoice not found.']); exit; }
@@ -100,8 +101,8 @@ try {
 
     // Update invoice status to overdue if past due
     if ($daysOverdue > 0 && !in_array($inv['status'], ['paid','partial','cancelled'])) {
-        $db->prepare("UPDATE invoices SET status='overdue', updated_at=NOW() WHERE id=:id")
-           ->execute([':id' => $invoiceId]);
+        $db->prepare("UPDATE invoices SET status='overdue', updated_at=NOW() WHERE id=:id AND account_id=:aid")
+           ->execute([':id' => $invoiceId, ':aid' => $accountId]);
     }
 
     // Log to email_logs
