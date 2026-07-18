@@ -316,7 +316,6 @@ $sc = getStatusColor($inv['status']);
       <?php endif; ?>
 
       <div class="inv-footer">
-          This is a free guest invoice — it carries an InvoiceFlow watermark and will be deleted when your session expires.
       </div>
     </div>
   </div>

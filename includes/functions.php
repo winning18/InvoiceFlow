@@ -14,6 +14,36 @@ if (!function_exists('e')) {
     }
 
     /**
+     * Truncates to a max length before a value reaches a VARCHAR column,
+     * so an over-long direct API POST (bypassing the form's HTML
+     * maxlength) gets silently capped instead of throwing a "Data too
+     * long" DB error under strict SQL mode.
+     */
+    function capLen(string $value, int $max): string {
+        return mb_substr($value, 0, $max);
+    }
+
+    /**
+     * Validates an uploaded image by its actual decoded content — never
+     * the client-supplied Content-Type header or filename extension,
+     * both of which are attacker-controlled and were previously trusted
+     * here, letting a .php file with a spoofed image/png header land in
+     * a web-accessible uploads/ directory. Returns a safe extension
+     * (e.g. ".png") derived from the real image bytes, or null if the
+     * file isn't a genuine image of an allowed type.
+     */
+    function validateUploadedImage(array $file, int $maxSize, array $allowedTypes = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP]): ?string {
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) return null;
+        if (($file['size'] ?? 0) <= 0 || $file['size'] > $maxSize) return null;
+        if (!is_uploaded_file($file['tmp_name'] ?? '')) return null;
+
+        $info = @getimagesize($file['tmp_name']);
+        if ($info === false || !in_array($info[2], $allowedTypes, true)) return null;
+
+        return image_type_to_extension($info[2]); // includes the leading dot, e.g. ".png"
+    }
+
+    /**
      * HTTP Redirect
      * NOTE: No session_write_close() here — that was causing
      * the session to reset between pages.

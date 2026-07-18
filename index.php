@@ -16,7 +16,7 @@ if (!empty($_SESSION['user_id'])) {
 $guest = getGuestSession();
 
 $recentStmt = Database::getInstance()->prepare("
-    SELECT gi.*, gc.name AS customer_name
+    SELECT gi.*, gc.name AS customer_name, gc.email AS customer_email
     FROM guest_invoices gi
     JOIN guest_customers gc ON gc.id = gi.guest_customer_id
     WHERE gi.guest_session_id = :sid
@@ -52,7 +52,7 @@ $invoiceLimit  = GUEST_INVOICE_LIMIT;
 <header class="if-hero">
   <div class="container">
     <h1>We help you create smart invoices</h1>
-    <p class="if-subtitle">Fast, easy and reliable invoice maker — get started now.</p>
+    <p class="if-subtitle">Fast, easy and reliable invoice maker. Get started now.</p>
     <a href="<?= APP_URL ?>/guest/create.php" class="btn if-btn-gradient btn-lg px-4 py-3 mb-5">
       <i class="bi bi-lightning-charge-fill me-2"></i>Create New Invoice
     </a>
@@ -140,14 +140,14 @@ $invoiceLimit  = GUEST_INVOICE_LIMIT;
       <div class="if-feature-card">
         <div class="if-feature-icon"><i class="bi bi-file-earmark-richtext"></i></div>
         <h5 class="fw-bold mb-2">Professional Invoices</h5>
-        <p class="text-muted small mb-0">Build polished, branded invoices in minutes — line items, taxes, discounts and totals calculated automatically.</p>
+        <p class="text-muted small mb-0">Build polished, branded invoices in minutes. Line items, taxes, discounts and totals calculated automatically.</p>
       </div>
     </div>
     <div class="col-md-4">
       <div class="if-feature-card">
         <div class="if-feature-icon"><i class="bi bi-send-check"></i></div>
         <h5 class="fw-bold mb-2">Send, Print or Download</h5>
-        <p class="text-muted small mb-0">Email a PDF straight to your customer, print it, or download it for your records — all from one place.</p>
+        <p class="text-muted small mb-0">Email a PDF straight to your customer, print it, or download it for your records. All from one place.</p>
       </div>
     </div>
     <div class="col-md-4">
@@ -165,7 +165,7 @@ $invoiceLimit  = GUEST_INVOICE_LIMIT;
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
       <h4 class="fw-bold mb-1">Recent Invoices</h4>
-      <p class="text-muted small mb-0">Temporary invoices from this browser session — auto-deleted when it expires.</p>
+      <p class="text-muted small mb-0">Temporary invoices from this browser session are auto-deleted when it expires.</p>
     </div>
     <?php if ($secondsLeft > 0): ?>
     <span class="if-session-pill" id="sessionCountdown" data-seconds="<?= $secondsLeft ?>">
@@ -194,7 +194,7 @@ $invoiceLimit  = GUEST_INVOICE_LIMIT;
         <div class="d-flex gap-2">
           <a class="if-action-btn" title="Edit" href="<?= APP_URL ?>/guest/create.php?id=<?= (int)$gi['id'] ?>"><i class="bi bi-pencil"></i></a>
           <a class="if-action-btn" title="Download" href="<?= APP_URL ?>/guest/pdf.php?id=<?= (int)$gi['id'] ?>&download=1"><i class="bi bi-download"></i></a>
-          <a class="if-action-btn" title="Send" href="<?= APP_URL ?>/guest/send.php?id=<?= (int)$gi['id'] ?>"><i class="bi bi-send"></i></a>
+          <button class="if-action-btn if-send-invoice" title="Send" data-id="<?= (int)$gi['id'] ?>" data-email="<?= e($gi['customer_email'] ?? '') ?>"><i class="bi bi-send"></i></button>
           <a class="if-action-btn" title="Print" href="<?= APP_URL ?>/guest/pdf.php?id=<?= (int)$gi['id'] ?>" target="_blank"><i class="bi bi-printer"></i></a>
           <button class="if-action-btn if-save-drive" title="Save to Google Drive" data-id="<?= (int)$gi['id'] ?>"><i class="bi bi-google"></i></button>
           <button class="if-action-btn if-delete-invoice" title="Delete" data-id="<?= (int)$gi['id'] ?>"><i class="bi bi-trash"></i></button>
@@ -212,7 +212,7 @@ $invoiceLimit  = GUEST_INVOICE_LIMIT;
 <section class="container my-5">
   <div class="if-cta-band">
     <h3 class="fw-bold mb-2">Ready for saved customers, reports &amp; payment links?</h3>
-    <p class="mb-4" style="opacity:.8;">Subscribe to unlock the full InvoiceFlow dashboard — unlimited invoices, saved customers and products, online payments, and detailed reports.</p>
+    <p class="mb-4" style="opacity:.8;">Subscribe to unlock the full InvoiceFlow dashboard with unlimited invoices, saved customers and products, online payments, and detailed reports.</p>
     <a href="<?= APP_URL ?>/pricing/index.php" class="btn btn-light btn-lg px-4 fw-semibold">View Pricing</a>
   </div>
 </section>
@@ -254,6 +254,45 @@ $invoiceLimit  = GUEST_INVOICE_LIMIT;
     });
   });
 
+  // ── Send guest invoice by email ────────────────────────────
+  document.querySelectorAll('.if-send-invoice').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var id = btn.dataset.id;
+      Swal.fire({
+        icon: 'question',
+        title: 'Send Invoice',
+        input: 'email',
+        inputLabel: 'Recipient email',
+        inputValue: btn.dataset.email || '',
+        inputPlaceholder: 'customer@example.com',
+        showCancelButton: true,
+        confirmButtonText: 'Send',
+        confirmButtonColor: '#3730A3',
+        inputValidator: function (value) {
+          if (!value) return 'Please enter a recipient email address.';
+        },
+      }).then(function (r) {
+        if (!r.isConfirmed) return;
+        fetch('<?= APP_URL ?>/guest/send.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'id=' + encodeURIComponent(id) + '&email=' + encodeURIComponent(r.value) + '&csrf_token=<?= urlencode(csrfToken()) ?>',
+        })
+        .then(function (res) { return res.json(); })
+        .then(function (res) {
+          Swal.fire({
+            icon: res.success ? 'success' : 'error',
+            title: res.success ? 'Invoice Sent' : 'Send Failed',
+            text: res.message || 'Something went wrong.',
+          });
+        })
+        .catch(function () {
+          Swal.fire({ icon: 'error', title: 'Network Error', text: 'Could not reach the server. Please try again.' });
+        });
+      });
+    });
+  });
+
   // ── Save to Google Drive (placeholder — needs Drive API/OAuth) ──
   document.querySelectorAll('.if-save-drive').forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -268,7 +307,7 @@ $invoiceLimit  = GUEST_INVOICE_LIMIT;
   const lifecycleCards   = Array.from(document.querySelectorAll('.if-lifecycle-row .if-mock-invoice'));
   const lifecycleCaption = document.getElementById('lifecycleCaption');
   const captions = [
-    'Every invoice starts as a Draft — edit it freely before it goes anywhere.',
+    'Every invoice starts as a Draft, edit it freely before it goes anywhere.',
     'Saved invoices are stored to your account, ready to send whenever you are.',
     'Once your customer pays, mark the invoice Paid and track it automatically.',
     'Sent invoices go straight to your customer’s inbox as a PDF.',

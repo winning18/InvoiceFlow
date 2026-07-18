@@ -30,8 +30,8 @@ if (!function_exists('resolveGuestCustomer')) {
         }
 
         $stmt = $db->prepare("
-            INSERT INTO guest_customers (guest_session_id, name, email, phone, address)
-            VALUES (:sid, :name, :email, :phone, :address)
+            INSERT INTO guest_customers (guest_session_id, name, email, phone, address, state, zip, country)
+            VALUES (:sid, :name, :email, :phone, :address, :state, :zip, :country)
         ");
         $stmt->execute([
             ':sid'     => $guestSessionId,
@@ -39,6 +39,9 @@ if (!function_exists('resolveGuestCustomer')) {
             ':email'   => trim($post['customer_email']   ?? '') ?: null,
             ':phone'   => trim($post['customer_phone']   ?? '') ?: null,
             ':address' => trim($post['customer_address'] ?? '') ?: null,
+            ':state'   => trim($post['customer_state']   ?? '') ?: null,
+            ':zip'     => trim($post['customer_zip']     ?? '') ?: null,
+            ':country' => trim($post['customer_country'] ?? '') ?: null,
         ]);
         return (int) $db->lastInsertId();
     }
@@ -54,7 +57,7 @@ if (!function_exists('resolveGuestCustomer')) {
 
         foreach ($postItems as $it) {
             $name      = trim($it['name'] ?? '');
-            $price     = (float) ($it['price'] ?? 0);
+            $price     = max(0, (float) ($it['price'] ?? 0));
             $unit      = trim($it['unit'] ?? '') ?: 'pcs';
             $qty       = (float) ($it['qty'] ?? 0);
             $productId = (int) ($it['product_id'] ?? 0);

@@ -8,7 +8,7 @@
 require_once __DIR__ . '/../config/app.php';
 
 $plans     = require __DIR__ . '/../includes/plans.php';
-$countries = require __DIR__ . '/../includes/countries.php';
+$countries = array_keys(getCountryOptions());
 
 // ── Resolve the chosen plan ─────────────────────────────────────
 $planSlug = trim($_GET['plan'] ?? $_POST['plan'] ?? '');
@@ -122,15 +122,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       </div>
       <div class="mb-3">
         <label class="form-label small fw-semibold">Phone Number</label>
-        <input type="tel" name="phone" class="form-control" value="<?= e($old['phone']) ?>" required>
+        <div class="input-group">
+          <span class="input-group-text" data-geo="dial" data-geo-group="signup">+__</span>
+          <input type="tel" class="form-control" data-geo="phone" data-geo-group="signup" placeholder="20 123 4567" required>
+        </div>
+        <input type="hidden" name="phone" data-geo="phone-hidden" data-geo-group="signup" value="<?= e($old['phone']) ?>">
       </div>
       <div class="mb-3">
         <label class="form-label small fw-semibold">Country</label>
-        <select name="country" class="form-select" required>
+        <select name="country" class="form-select" data-geo="country" data-geo-group="signup" required>
           <option value="">Select your country…</option>
-          <?php foreach ($countries as $c): ?>
-          <option value="<?= e($c) ?>" <?= $old['country'] === $c ? 'selected' : '' ?>><?= e($c) ?></option>
-          <?php endforeach; ?>
+          <?= renderCountrySelectOptions($old['country']) ?>
         </select>
       </div>
       <div class="form-check mb-4">
@@ -149,5 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </section>
 
 <?php require __DIR__ . '/../includes/public_footer.php'; ?>
+<?= renderGeoDataScript() ?>
+<script src="<?= APP_URL ?>/assets/js/geo-fields.js"></script>
 </body>
 </html>

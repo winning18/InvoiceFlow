@@ -50,7 +50,7 @@ try {
     };
 
     $voidReason = ($status === 'voided')
-        ? (trim($_POST['void_reason'] ?? '') ?: null)
+        ? (mb_substr(trim($_POST['void_reason'] ?? ''), 0, 255) ?: null)
         : null;
 
     $db->prepare("

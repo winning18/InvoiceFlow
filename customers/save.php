@@ -20,15 +20,15 @@ if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
 
 // ── Sanitize Inputs ───────────────────────────────────────────
 $customerId = (int)   ($_POST['customer_id'] ?? 0);
-$name       = trim($_POST['name']            ?? '');
-$email      = trim($_POST['email']           ?? '');
-$phone      = trim($_POST['phone']           ?? '');
-$company    = trim($_POST['company']         ?? '');
+$name       = capLen(trim($_POST['name']     ?? ''), 150);
+$email      = capLen(trim($_POST['email']    ?? ''), 150);
+$phone      = capLen(trim($_POST['phone']    ?? ''), 30);
+$company    = capLen(trim($_POST['company']  ?? ''), 150);
 $address    = trim($_POST['address']         ?? '');
-$city       = trim($_POST['city']            ?? '');
-$state      = trim($_POST['state']           ?? '');
-$zip        = trim($_POST['zip']             ?? '');
-$country    = trim($_POST['country']         ?? 'United States');
+$city       = capLen(trim($_POST['city']     ?? ''), 100);
+$state      = capLen(trim($_POST['state']    ?? ''), 100);
+$zip        = capLen(trim($_POST['zip']      ?? ''), 20);
+$country    = capLen(trim($_POST['country']  ?? 'United States'), 100);
 $notes      = trim($_POST['notes']           ?? '');
 $isActive   = (int) ($_POST['is_active']     ?? 1);
 

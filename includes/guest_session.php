@@ -114,12 +114,16 @@ if (!function_exists('getGuestSession')) {
     /**
      * Save/update the business info entered for this guest session.
      */
-    function updateGuestBusinessInfo(int $guestSessionId, string $name, string $email, string $phone, string $address): void {
+    function updateGuestBusinessInfo(
+        int $guestSessionId, string $name, string $email, string $phone, string $address,
+        string $state = '', string $zip = '', string $country = ''
+    ): void {
         $db   = Database::getInstance();
         $stmt = $db->prepare("
             UPDATE guest_sessions
             SET business_name = :name, business_email = :email,
-                business_phone = :phone, business_address = :address
+                business_phone = :phone, business_address = :address,
+                business_state = :state, business_zip = :zip, business_country = :country
             WHERE id = :id
         ");
         $stmt->execute([
@@ -127,6 +131,9 @@ if (!function_exists('getGuestSession')) {
             ':email'   => $email,
             ':phone'   => $phone,
             ':address' => $address,
+            ':state'   => $state   ?: null,
+            ':zip'     => $zip     ?: null,
+            ':country' => $country ?: null,
             ':id'      => $guestSessionId,
         ]);
     }

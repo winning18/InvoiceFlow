@@ -62,6 +62,20 @@ if ($httpCode !== 200 || !$result['status'] || $result['data']['status'] !== 'su
     exit;
 }
 
+// token and reference arrive as two independent, attacker-controlled GET
+// params — without this check, a genuine reference paid against the
+// attacker's own invoice could be replayed here with a different token
+// to credit someone else's invoice instead. References are minted only
+// server-side in pay/index.php as "INV-{invoice id}-...", so cross-check
+// the *verified* reference Paystack just returned against the invoice id
+// resolved from the token, not the raw GET reference.
+$verifiedRef = $result['data']['reference'] ?? '';
+if (!preg_match('/^INV-' . (int) $inv['id'] . '-/', $verifiedRef)) {
+    error_log('[InvoiceFlow][PayVerify] reference/token mismatch: ref=' . $verifiedRef . ' expected invoice=' . $inv['id']);
+    header('Location: ' . APP_URL . '/pay/cancel.php?token=' . urlencode($token) . '&reason=reference_mismatch');
+    exit;
+}
+
 $txn       = $result['data'];
 $paidKobo  = (int)$txn['amount'];
 $paidAmt   = $paidKobo / 100;

@@ -15,7 +15,7 @@ $steps = [
     ],
     [
         'title' => 'Add Your Business Info',
-        'body'  => 'Enter your business name, email, phone and address. This is saved for the rest of your session, so you only fill it in once — every invoice you create afterward reuses it automatically.',
+        'body'  => 'Enter your business name, email, phone and address. This is saved for the rest of your session, so you only fill it in once. Every invoice you create afterward reuses it automatically.',
     ],
     [
         'title' => 'Choose or Add a Customer',
@@ -27,7 +27,7 @@ $steps = [
     ],
     [
         'title' => 'Set Dates, Tax &amp; Notes',
-        'body'  => 'Set the issue date, due date and an overall tax rate — the subtotal, tax and grand total are calculated live in the summary panel. Add any notes your customer should see.',
+        'body'  => 'Set the issue date, due date and an overall tax rate. The subtotal, tax and grand total are calculated live in the summary panel. Add any notes your customer should see.',
     ],
     [
         'title' => 'Save &amp; Preview',
@@ -176,7 +176,7 @@ $steps = [
 
   <div class="text-center mt-5 pt-4 border-top" id="guideFinalCta" style="display:none;">
     <h5 class="fw-bold mb-2">Ready to try it yourself?</h5>
-    <p class="text-muted mb-3">No account needed — your first invoice is a click away.</p>
+    <p class="text-muted mb-3">No account needed, your first invoice is a click away.</p>
     <a href="<?= APP_URL ?>/guest/create.php" class="btn if-btn-gradient btn-lg px-4">
       <i class="bi bi-lightning-charge-fill me-2"></i>Create New Invoice
     </a>

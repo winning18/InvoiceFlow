@@ -507,6 +507,9 @@ CREATE TABLE guest_sessions (
     business_email   VARCHAR(150)        NULL DEFAULT NULL,
     business_phone   VARCHAR(30)         NULL DEFAULT NULL,
     business_address TEXT                NULL DEFAULT NULL,
+    business_state   VARCHAR(100)        NULL DEFAULT NULL,
+    business_zip     VARCHAR(20)         NULL DEFAULT NULL,
+    business_country VARCHAR(100)        NULL DEFAULT NULL,
     business_logo    VARCHAR(255)        NULL DEFAULT NULL  COMMENT 'relative path under uploads/guest_logos/, deleted with the session',
     ip_address       VARCHAR(45)         NULL DEFAULT NULL,
     created_at       TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -532,6 +535,9 @@ CREATE TABLE guest_customers (
     email            VARCHAR(150)        NULL DEFAULT NULL,
     phone            VARCHAR(30)         NULL DEFAULT NULL,
     address          TEXT                NULL DEFAULT NULL,
+    state            VARCHAR(100)        NULL DEFAULT NULL,
+    zip              VARCHAR(20)         NULL DEFAULT NULL,
+    country          VARCHAR(100)        NULL DEFAULT NULL,
     created_at       TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (id),
@@ -648,6 +654,58 @@ CREATE TABLE guest_invoice_items (
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_unicode_ci
   COMMENT='Line items for guest invoices';
+
+
+-- ============================================================
+--  TABLE: password_resets
+--  Forgot-password tokens for authenticated users
+-- ============================================================
+CREATE TABLE password_resets (
+    id         INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    user_id    INT UNSIGNED    NOT NULL,
+    token_hash CHAR(64)        NOT NULL COMMENT 'sha256 hex of the raw token emailed to the user',
+    expires_at DATETIME        NOT NULL,
+    used_at    DATETIME            NULL DEFAULT NULL,
+    created_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    KEY idx_password_resets_token (token_hash),
+    KEY idx_password_resets_user  (user_id),
+
+    CONSTRAINT fk_password_resets_user
+        FOREIGN KEY (user_id) REFERENCES users (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Forgot-password reset tokens';
+
+
+-- ============================================================
+--  TABLE: categories
+--  Product/service categories, per account
+-- ============================================================
+CREATE TABLE categories (
+    id         INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    account_id INT UNSIGNED    NOT NULL,
+    name       VARCHAR(100)    NOT NULL,
+    created_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_categories_account_name (account_id, name),
+    KEY idx_categories_account (account_id),
+
+    CONSTRAINT fk_categories_account
+        FOREIGN KEY (account_id) REFERENCES accounts (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Product/service categories, per account';
 
 
 -- ============================================================

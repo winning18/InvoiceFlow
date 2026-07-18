@@ -25,16 +25,18 @@ if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
 $accountId     = (int)   ($_SESSION['account_id'] ?? 0);
 $invoiceId     = (int)   ($_POST['invoice_id']    ?? 0);
 $customerId    = (int)   ($_POST['customer_id']   ?? 0);
-$invoiceNumber = trim(   $_POST['invoice_number'] ?? '');
+$invoiceNumber = capLen(trim($_POST['invoice_number'] ?? ''), 50);
 $issueDate     = trim(   $_POST['issue_date']     ?? '');
 $dueDate       = trim(   $_POST['due_date']       ?? '');
 $status        = trim(   $_POST['status']         ?? 'draft');
+$validStatuses = ['draft','sent','paid','partial','overdue','cancelled'];
+if (!in_array($status, $validStatuses, true)) $status = 'draft';
 $notes         = trim(   $_POST['notes']          ?? '');
 $terms         = trim(   $_POST['terms']          ?? '');
-$subtotal      = (float) ($_POST['subtotal']      ?? 0);
-$taxAmount     = (float) ($_POST['tax_amount']    ?? 0);
-$discountCalc  = (float) ($_POST['discount_calc'] ?? 0);
-$total         = (float) ($_POST['total']         ?? 0);
+$subtotal      = max(0, (float) ($_POST['subtotal']      ?? 0));
+$taxAmount     = max(0, (float) ($_POST['tax_amount']     ?? 0));
+$discountCalc  = max(0, (float) ($_POST['discount_calc']  ?? 0));
+$total         = max(0, (float) ($_POST['total']          ?? 0));
 $items         = $_POST['items'] ?? [];
 
 if ($invoiceId <= 0 || $customerId <= 0 || $invoiceNumber === '' || empty($items)) {
@@ -52,10 +54,10 @@ $cleanItems = [];
 foreach ($items as $item) {
     $productId   = (int)   ($item['product_id'] ?? 0);
     $description = trim(   $item['description'] ?? '');
-    $unitPrice   = (float) ($item['unit_price'] ?? 0);
+    $unitPrice   = max(0, (float) ($item['unit_price'] ?? 0));
     $quantity    = (float) ($item['quantity']   ?? 0);
     $taxRate     = (float) ($item['tax_rate']   ?? 0);
-    $amount      = (float) ($item['amount']     ?? 0);
+    $amount      = max(0, (float) ($item['amount'] ?? 0));
     if ($productId <= 0 || $quantity <= 0 || !in_array($productId, $ownProductIds, true)) continue;
 $cleanItems[] = compact('productId','description','unitPrice','quantity','amount');}
 

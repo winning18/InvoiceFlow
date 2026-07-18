@@ -250,9 +250,14 @@ require_once __DIR__ . '/../includes/header.php';
   <div class="invoice-paper">
 
     <div class="row align-items-start mb-4">
-        <div class="col">
-            <div class="inv-header-brand"><?= e(getSetting('business_name', APP_NAME)) ?></div>
-            <div class="inv-number mt-1">Invoice #<?= e($inv['invoice_number']) ?></div>
+        <div class="col d-flex align-items-center gap-3">
+            <?php if (getSetting('business_logo')): ?>
+            <img src="<?= e(APP_URL . '/' . getSetting('business_logo')) ?>" alt="Logo" style="height:48px;max-width:140px;object-fit:contain;">
+            <?php endif; ?>
+            <div>
+                <div class="inv-header-brand"><?= e(getSetting('business_name', APP_NAME)) ?></div>
+                <div class="inv-number mt-1">Invoice #<?= e($inv['invoice_number']) ?></div>
+            </div>
         </div>
         <div class="col-auto text-end">
             <span class="inv-status-badge status-badge-display"

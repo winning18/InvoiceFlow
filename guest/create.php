@@ -86,7 +86,7 @@ $pageTitle = $editing ? 'Edit Guest Invoice' : 'Create New Invoice';
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div>
       <h4 class="fw-bold mb-1"><?= e($pageTitle) ?></h4>
-      <p class="text-muted small mb-0">No account needed — this invoice is saved to your temporary session only.</p>
+      <p class="text-muted small mb-0">No account needed. This invoice is saved to your temporary session only.</p>
     </div>
   </div>
 
@@ -121,16 +121,36 @@ $pageTitle = $editing ? 'Edit Guest Invoice' : 'Create New Invoice';
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-medium">Business Phone</label>
-              <input type="text" name="business_phone" class="form-control" value="<?= e($guest['business_phone'] ?? '') ?>">
+              <div class="input-group">
+                <span class="input-group-text" data-geo="dial" data-geo-group="biz">+__</span>
+                <input type="tel" class="form-control" data-geo="phone" data-geo-group="biz" placeholder="20 123 4567">
+                <input type="hidden" name="business_phone" data-geo="phone-hidden" data-geo-group="biz" value="<?= e($guest['business_phone'] ?? '') ?>">
+              </div>
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-medium">Business Address</label>
               <input type="text" name="business_address" class="form-control" value="<?= e($guest['business_address'] ?? '') ?>">
             </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-medium">Country</label>
+              <select name="business_country" class="form-select" data-geo="country" data-geo-group="biz">
+                <option value="">— Select country —</option>
+                <?= renderCountrySelectOptions($guest['business_country'] ?? '') ?>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-medium">State / Province</label>
+              <select class="form-select" data-geo="state-select" data-geo-group="biz" style="display:none"></select>
+              <input type="text" name="business_state" class="form-control" data-geo="state-input" data-geo-group="biz" value="<?= e($guest['business_state'] ?? '') ?>">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-medium">ZIP / Postal Code</label>
+              <input type="text" name="business_zip" class="form-control" data-geo="zip" data-geo-group="biz" value="<?= e($guest['business_zip'] ?? '') ?>">
+            </div>
 
             <div class="col-12">
               <label class="form-label small fw-medium d-block">Business Logo</label>
-              <p class="text-muted small mb-2">Optional — shown on your invoice while this session lasts.</p>
+              <p class="text-muted small mb-2">Optional</p>
 
               <div id="currentLogoWrap" class="if-logo-current" style="<?= empty($guest['business_logo']) ? 'display:none;' : '' ?>">
                 <img id="currentLogoImg" src="<?= !empty($guest['business_logo']) ? e(APP_URL . '/' . $guest['business_logo']) : '' ?>" alt="Current logo">
@@ -179,7 +199,8 @@ $pageTitle = $editing ? 'Edit Guest Invoice' : 'Create New Invoice';
                 <?php foreach ($sessionCustomers as $c): ?>
                 <option value="<?= (int)$c['id'] ?>" <?= ($editing && $editing['guest_customer_id'] == $c['id']) ? 'selected' : '' ?>
                         data-name="<?= e($c['name']) ?>" data-email="<?= e($c['email'] ?? '') ?>"
-                        data-phone="<?= e($c['phone'] ?? '') ?>" data-address="<?= e($c['address'] ?? '') ?>">
+                        data-phone="<?= e($c['phone'] ?? '') ?>" data-address="<?= e($c['address'] ?? '') ?>"
+                        data-state="<?= e($c['state'] ?? '') ?>" data-zip="<?= e($c['zip'] ?? '') ?>" data-country="<?= e($c['country'] ?? '') ?>">
                   <?= e($c['name']) ?>
                 </option>
                 <?php endforeach; ?>
@@ -190,8 +211,27 @@ $pageTitle = $editing ? 'Edit Guest Invoice' : 'Create New Invoice';
               <div class="row g-2 mt-1">
                 <div class="col-md-6"><input type="text" id="nc_name" class="form-control" placeholder="Customer name"></div>
                 <div class="col-md-6"><input type="email" id="nc_email" class="form-control" placeholder="Email"></div>
-                <div class="col-md-6"><input type="text" id="nc_phone" class="form-control mt-2" placeholder="Phone"></div>
-                <div class="col-md-6"><input type="text" id="nc_address" class="form-control mt-2" placeholder="Address"></div>
+                <div class="col-md-6 mt-2">
+                  <div class="input-group">
+                    <span class="input-group-text" data-geo="dial" data-geo-group="nc">+__</span>
+                    <input type="tel" id="nc_phone" class="form-control" data-geo="phone" data-geo-group="nc" placeholder="20 123 4567">
+                    <input type="hidden" id="nc_phone_combined" data-geo="phone-hidden" data-geo-group="nc">
+                  </div>
+                </div>
+                <div class="col-md-6 mt-2"><input type="text" id="nc_address" class="form-control" placeholder="Address"></div>
+                <div class="col-md-4 mt-2">
+                  <select id="nc_country" class="form-select" data-geo="country" data-geo-group="nc">
+                    <option value="">— Country —</option>
+                    <?= renderCountrySelectOptions() ?>
+                  </select>
+                </div>
+                <div class="col-md-4 mt-2">
+                  <select id="nc_state_select" class="form-select" data-geo="state-select" data-geo-group="nc" style="display:none"></select>
+                  <input type="text" id="nc_state" class="form-control" data-geo="state-input" data-geo-group="nc" placeholder="State / Province">
+                </div>
+                <div class="col-md-4 mt-2">
+                  <input type="text" id="nc_zip" class="form-control" data-geo="zip" data-geo-group="nc" placeholder="ZIP / Postal code">
+                </div>
               </div>
             </div>
             <input type="hidden" name="customer_id" id="customer_id">
@@ -199,6 +239,9 @@ $pageTitle = $editing ? 'Edit Guest Invoice' : 'Create New Invoice';
             <input type="hidden" name="customer_email" id="customer_email">
             <input type="hidden" name="customer_phone" id="customer_phone">
             <input type="hidden" name="customer_address" id="customer_address">
+            <input type="hidden" name="customer_state" id="customer_state">
+            <input type="hidden" name="customer_zip" id="customer_zip">
+            <input type="hidden" name="customer_country" id="customer_country">
           </div>
         </div>
 
@@ -272,13 +315,8 @@ $pageTitle = $editing ? 'Edit Guest Invoice' : 'Create New Invoice';
           <input type="hidden" id="h_subtotal" name="subtotal" value="0">
           <input type="hidden" id="h_tax_amount" name="tax_amount" value="0">
           <input type="hidden" id="h_total" name="total" value="0">
-
-          <label class="form-label small fw-medium mt-3">Status</label>
-          <select name="status" class="form-select mb-3">
-            <option value="draft" <?= (($editing['status'] ?? 'draft') === 'draft') ? 'selected' : '' ?>>Draft</option>
-            <option value="sent" <?= (($editing['status'] ?? '') === 'sent') ? 'selected' : '' ?>>Sent</option>
           </select>
-
+<br>
           <button type="button" id="saveBtn" class="btn if-btn-gradient w-100 py-2" onclick="saveGuestInvoice()">
             <i class="bi bi-floppy me-1"></i> <?= $editing ? 'Save Changes' : 'Save & Preview' ?>
           </button>
@@ -292,6 +330,8 @@ $pageTitle = $editing ? 'Edit Guest Invoice' : 'Create New Invoice';
 
 <?php require __DIR__ . '/../includes/public_footer.php'; ?>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.all.min.js"></script>
+<?= renderGeoDataScript() ?>
+<script src="<?= APP_URL ?>/assets/js/geo-fields.js"></script>
 <script>
 const APP_URL  = '<?= APP_URL ?>';
 const PRODUCTS = <?= json_encode(array_column($sessionProducts, null, 'id')) ?>;
@@ -451,6 +491,9 @@ document.getElementById('customerSelect')?.addEventListener('change', function (
     document.getElementById('customer_email').value = opt.dataset.email || '';
     document.getElementById('customer_phone').value = opt.dataset.phone || '';
     document.getElementById('customer_address').value = opt.dataset.address || '';
+    document.getElementById('customer_state').value = opt.dataset.state || '';
+    document.getElementById('customer_zip').value = opt.dataset.zip || '';
+    document.getElementById('customer_country').value = opt.dataset.country || '';
   } else {
     newFields.style.display = 'none';
   }
@@ -553,8 +596,11 @@ function saveGuestInvoice() {
   if (custSelectVal === 'new') {
     document.getElementById('customer_name').value = document.getElementById('nc_name').value.trim();
     document.getElementById('customer_email').value = document.getElementById('nc_email').value.trim();
-    document.getElementById('customer_phone').value = document.getElementById('nc_phone').value.trim();
+    document.getElementById('customer_phone').value = document.getElementById('nc_phone_combined').value.trim();
     document.getElementById('customer_address').value = document.getElementById('nc_address').value.trim();
+    document.getElementById('customer_state').value = (document.getElementById('nc_state_select').value || document.getElementById('nc_state').value || '').trim();
+    document.getElementById('customer_zip').value = document.getElementById('nc_zip').value.trim();
+    document.getElementById('customer_country').value = document.getElementById('nc_country').value.trim();
     if (!document.getElementById('customer_name').value) {
       Swal.fire({ icon: 'warning', title: 'Customer name required' });
       return;

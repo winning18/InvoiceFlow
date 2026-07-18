@@ -5,7 +5,6 @@
  */
 require_once __DIR__ . '/config/app.php';
 $pageTitle  = 'Contact Us';
-$supportEmail = getSetting('business_email', 'support@invoiceflow.com');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -34,12 +33,27 @@ $supportEmail = getSetting('business_email', 'support@invoiceflow.com');
       <div class="col-md-6">
         <div class="if-feature-icon"><i class="bi bi-envelope"></i></div>
         <h6 class="fw-bold mb-1">Email</h6>
-        <p class="text-muted small mb-0"><a href="mailto:<?= e($supportEmail) ?>"><?= e($supportEmail) ?></a></p>
+        <p class="text-muted small mb-0"><a href="mailto:<?= e(COMPANY_EMAIL) ?>"><?= e(COMPANY_EMAIL) ?></a></p>
+      </div>
+      <div class="col-md-6">
+        <div class="if-feature-icon"><i class="bi bi-telephone"></i></div>
+        <h6 class="fw-bold mb-1">Phone</h6>
+        <p class="text-muted small mb-0"><a href="tel:<?= e(preg_replace('/[^0-9+]/', '', COMPANY_PHONE)) ?>"><?= e(COMPANY_PHONE) ?></a></p>
       </div>
       <div class="col-md-6">
         <div class="if-feature-icon"><i class="bi bi-clock"></i></div>
         <h6 class="fw-bold mb-1">Response Time</h6>
         <p class="text-muted small mb-0">Typically within one business day.</p>
+      </div>
+      <div class="col-md-6">
+        <div class="if-feature-icon"><i class="bi bi-share"></i></div>
+        <h6 class="fw-bold mb-1">Follow Us</h6>
+        <div class="d-flex gap-3 fs-5">
+          <a href="<?= e(COMPANY_INSTAGRAM) ?>" target="_blank" rel="noopener" class="text-muted" title="Instagram"><i class="bi bi-instagram"></i></a>
+          <a href="<?= e(COMPANY_FACEBOOK) ?>" target="_blank" rel="noopener" class="text-muted" title="Facebook"><i class="bi bi-facebook"></i></a>
+          <a href="<?= e(COMPANY_LINKEDIN) ?>" target="_blank" rel="noopener" class="text-muted" title="LinkedIn"><i class="bi bi-linkedin"></i></a>
+          <a href="<?= e(COMPANY_TWITTER) ?>" target="_blank" rel="noopener" class="text-muted" title="Twitter / X"><i class="bi bi-twitter-x"></i></a>
+        </div>
       </div>
     </div>
   </div>
@@ -55,6 +69,21 @@ $supportEmail = getSetting('business_email', 'support@invoiceflow.com');
         <label class="form-label small fw-semibold">Your Email</label>
         <input type="email" name="email" class="form-control" required>
       </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Phone Number <span class="text-muted fw-normal">(optional)</span></label>
+        <div class="input-group">
+          <span class="input-group-text" data-geo="dial" data-geo-group="contact">+__</span>
+          <input type="tel" class="form-control" data-geo="phone" data-geo-group="contact" placeholder="20 123 4567">
+        </div>
+        <input type="hidden" name="phone" data-geo="phone-hidden" data-geo-group="contact">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Country <span class="text-muted fw-normal">(optional)</span></label>
+        <select class="form-select" data-geo="country" data-geo-group="contact">
+          <option value="">Select your country…</option>
+          <?= renderCountrySelectOptions() ?>
+        </select>
+      </div>
       <div class="col-12">
         <label class="form-label small fw-semibold">Message</label>
         <textarea name="message" class="form-control" rows="5" required></textarea>
@@ -67,5 +96,7 @@ $supportEmail = getSetting('business_email', 'support@invoiceflow.com');
 </section>
 
 <?php require __DIR__ . '/includes/public_footer.php'; ?>
+<?= renderGeoDataScript() ?>
+<script src="<?= APP_URL ?>/assets/js/geo-fields.js"></script>
 </body>
 </html>

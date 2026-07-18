@@ -30,6 +30,7 @@ date_default_timezone_set(APP_TIMEZONE);
 require_once __DIR__ . '/settings_helper.php';
 require_once __DIR__ . '/../includes/currency_helper.php';
 require_once __DIR__ . '/../includes/fx_helper.php';
+require_once __DIR__ . '/../includes/geo_helper.php';
 
 // Start session once — no redirects here
 ini_set('session.cookie_httponly', 1);

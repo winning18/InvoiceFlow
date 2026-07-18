@@ -33,6 +33,19 @@ if (!empty($_COOKIE['remember_email'])) {
           <a href="<?= APP_URL ?>/faq.php">FAQ</a>
         </div>
       </div>
+      <div class="col-md-4">
+        <div class="fw-semibold text-white mb-2">Get in Touch</div>
+        <div class="d-flex flex-column gap-2">
+          <a href="mailto:<?= e(COMPANY_EMAIL) ?>"><i class="bi bi-envelope me-1"></i> <?= e(COMPANY_EMAIL) ?></a>
+          <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', COMPANY_PHONE)) ?>"><i class="bi bi-telephone me-1"></i> <?= e(COMPANY_PHONE) ?></a>
+        </div>
+        <div class="d-flex gap-3 fs-5 mt-3">
+          <a href="<?= e(COMPANY_INSTAGRAM) ?>" target="_blank" rel="noopener" title="Instagram"><i class="bi bi-instagram"></i></a>
+          <a href="<?= e(COMPANY_FACEBOOK) ?>" target="_blank" rel="noopener" title="Facebook"><i class="bi bi-facebook"></i></a>
+          <a href="<?= e(COMPANY_LINKEDIN) ?>" target="_blank" rel="noopener" title="LinkedIn"><i class="bi bi-linkedin"></i></a>
+          <a href="<?= e(COMPANY_TWITTER) ?>" target="_blank" rel="noopener" title="Twitter / X"><i class="bi bi-twitter-x"></i></a>
+        </div>
+      </div>
     </div>
     <hr class="my-4" style="border-color:rgba(255,255,255,0.1);">
     <div class="text-center" style="opacity:.5;">&copy; <?= date('Y') ?> <?= e(APP_NAME) ?>. All rights reserved.</div>
@@ -59,9 +72,12 @@ if (!empty($_COOKIE['remember_email'])) {
             <label class="form-label small fw-semibold">Password</label>
             <input type="password" name="password" class="form-control" placeholder="••••••••" required>
           </div>
-          <div class="form-check mb-3">
-            <input class="form-check-input" type="checkbox" name="remember_me" id="rememberMeCheck" <?= $rememberedEmail !== '' ? 'checked' : '' ?>>
-            <label class="form-check-label small" for="rememberMeCheck">Remember me for 30 days</label>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="form-check mb-0">
+              <input class="form-check-input" type="checkbox" name="remember_me" id="rememberMeCheck" <?= $rememberedEmail !== '' ? 'checked' : '' ?>>
+              <label class="form-check-label small" for="rememberMeCheck">Remember me for 30 days</label>
+            </div>
+            <a href="<?= APP_URL ?>/auth/forgot_password.php" class="small">Forgot password?</a>
           </div>
           <button type="submit" class="btn if-btn-gradient w-100 py-2 mb-3">Sign In</button>
         </form>

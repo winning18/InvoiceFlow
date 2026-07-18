@@ -29,20 +29,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // ── Logo Upload ───────────────────────────────────────────
     if ($action === 'logo') {
         if (isset($_FILES['logo']) && $_FILES['logo']['error'] === UPLOAD_ERR_OK) {
-            $file     = $_FILES['logo'];
-            $allowed  = ['image/png','image/jpeg','image/gif','image/svg+xml','image/webp'];
-            $maxSize  = 2 * 1024 * 1024; // 2MB
+            $file    = $_FILES['logo'];
+            $maxSize = 2 * 1024 * 1024; // 2MB
 
-            if (!in_array($file['type'], $allowed)) {
-                setFlash('danger', 'Invalid file type. Use PNG, JPG, GIF, SVG, or WebP.');
-            } elseif ($file['size'] > $maxSize) {
-                setFlash('danger', 'Logo must be under 2MB.');
+            // Validated by real decoded image content, not the client-supplied
+            // Content-Type header or filename extension (both attacker-controlled).
+            // SVG is intentionally not accepted — it's XML and can embed
+            // <script>, and unlike raster formats can't be content-verified
+            // this way, so a spoofed SVG upload would enable stored XSS.
+            $ext = validateUploadedImage($file, $maxSize, [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP]);
+
+            if ($ext === null) {
+                setFlash('danger', 'Invalid image. Use a genuine PNG, JPG, GIF, or WebP file under 2MB.');
             } else {
-                $ext      = pathinfo($file['name'], PATHINFO_EXTENSION);
-                $filename = 'logo_' . time() . '.' . $ext;
-                $uploadDir= __DIR__ . '/../assets/uploads/';
+                $filename  = 'logo_' . time() . $ext;
+                $uploadDir = __DIR__ . '/../assets/uploads/';
                 if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-                $dest     = $uploadDir . $filename;
+                $dest      = $uploadDir . $filename;
 
                 if (move_uploaded_file($file['tmp_name'], $dest)) {
                     // Delete old logo
@@ -72,6 +75,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/settings/index.php');
     }
 
+    // ── Cancel subscription ─────────────────────────────────
+    if ($action === 'cancel_subscription') {
+        if (($_SESSION['user_role'] ?? '') !== 'admin') {
+            setFlash('danger', 'Only admins can manage the subscription.');
+            redirect('/settings/index.php');
+        }
+        $db->prepare("UPDATE accounts SET subscription_status = 'cancelled' WHERE id = :aid")
+           ->execute([':aid' => $accountId]);
+        setFlash('success', 'Your subscription has been cancelled. You\'ll keep access until your current billing period ends.');
+        redirect('/settings/index.php');
+    }
+
     // ── Save general/invoice settings ────────────────────────
     $fields = [
         'business_name','business_email','business_phone',
@@ -95,6 +110,25 @@ $pageTitle = 'Settings';
 require_once __DIR__ . '/../includes/header.php';
 
 $currencies = getCurrencyOptions();
+
+// ── Subscription info (admin tab) ───────────────────────────
+$account = null;
+$planLabel = null;
+if (($_SESSION['user_role'] ?? '') === 'admin') {
+    $acctStmt = $db->prepare("SELECT plan_slug, subscription_status, subscription_expires_at FROM accounts WHERE id = :aid");
+    $acctStmt->execute([':aid' => $accountId]);
+    $account = $acctStmt->fetch();
+
+    if ($account && $account['plan_slug']) {
+        $allPlans = require __DIR__ . '/../includes/plans.php';
+        foreach ($allPlans as $category) {
+            if (isset($category['tiers'][$account['plan_slug']])) {
+                $planLabel = $category['label'] . ' — ' . $category['tiers'][$account['plan_slug']]['label'];
+                break;
+            }
+        }
+    }
+}
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -121,6 +155,13 @@ $currencies = getCurrencyOptions();
       <i class="bi bi-image me-1"></i> Logo
     </a>
   </li>
+  <?php if (($_SESSION['user_role'] ?? '') === 'admin'): ?>
+  <li class="nav-item">
+    <a class="nav-link fw-semibold" data-bs-toggle="tab" href="#tabSubscription">
+      <i class="bi bi-credit-card me-1"></i> Subscription
+    </a>
+  </li>
+  <?php endif; ?>
 </ul>
 
 <form method="POST" id="settingsForm">
@@ -152,7 +193,11 @@ $currencies = getCurrencyOptions();
                 </div>
                 <div class="col-md-6">
                   <label class="form-label fw-semibold small">Phone Number</label>
-                  <input type="text" name="business_phone" class="form-control"
+                  <div class="input-group">
+                    <span class="input-group-text" data-geo="dial" data-geo-group="biz">+__</span>
+                    <input type="tel" class="form-control" data-geo="phone" data-geo-group="biz" placeholder="20 123 4567">
+                  </div>
+                  <input type="hidden" name="business_phone" data-geo="phone-hidden" data-geo-group="biz"
                          value="<?= e(setting('business_phone')) ?>">
                 </div>
                 <div class="col-12">
@@ -167,18 +212,20 @@ $currencies = getCurrencyOptions();
                 </div>
                 <div class="col-md-4">
                   <label class="form-label fw-semibold small">State / Province</label>
-                  <input type="text" name="business_state" class="form-control"
+                  <select class="form-select" data-geo="state-select" data-geo-group="biz" style="display:none"></select>
+                  <input type="text" name="business_state" class="form-control" data-geo="state-input" data-geo-group="biz"
                          value="<?= e(setting('business_state')) ?>">
                 </div>
                 <div class="col-md-4">
                   <label class="form-label fw-semibold small">ZIP / Postal Code</label>
-                  <input type="text" name="business_zip" class="form-control"
+                  <input type="text" name="business_zip" class="form-control" data-geo="zip" data-geo-group="biz"
                          value="<?= e(setting('business_zip')) ?>">
                 </div>
                 <div class="col-md-6">
                   <label class="form-label fw-semibold small">Country</label>
-                  <input type="text" name="business_country" class="form-control"
-                         value="<?= e(setting('business_country')) ?>">
+                  <select name="business_country" class="form-select" data-geo="country" data-geo-group="biz">
+                    <?= renderCountrySelectOptions(setting('business_country')) ?>
+                  </select>
                 </div>
                 <div class="col-md-6">
                   <label class="form-label fw-semibold small">Website</label>
@@ -243,7 +290,7 @@ $currencies = getCurrencyOptions();
                 <label class="form-label fw-semibold small">Default Tax Rate (%)</label>
                 <div class="input-group">
                   <input type="number" name="default_tax_rate" class="form-control"
-                         value="<?= e(setting('default_tax_rate','10')) ?>"
+                         value="<?= e(setting('default_tax_rate','0')) ?>"
                          step="0.01" min="0" max="100">
                   <span class="input-group-text">%</span>
                 </div>
@@ -352,56 +399,147 @@ $currencies = getCurrencyOptions();
   </div>
 </div>
 
+<?php if (($_SESSION['user_role'] ?? '') === 'admin' && $account): ?>
+<div id="tabSubscriptionPanel" style="display:none;">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white border-0 pt-3 pb-0">
+        <h6 class="fw-bold mb-0"><i class="bi bi-credit-card me-2 text-primary"></i>Subscription</h6>
+      </div>
+      <div class="card-body">
+        <div class="row g-3 mb-3">
+          <div class="col-6">
+            <div class="text-muted small">Plan</div>
+            <div class="fw-semibold"><?= e($planLabel ?? 'No active plan') ?></div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted small">Status</div>
+            <div>
+              <?php
+                $statusBadge = [
+                    'active'    => 'bg-success bg-opacity-10 text-success',
+                    'trialing'  => 'bg-info bg-opacity-10 text-info',
+                    'past_due'  => 'bg-warning bg-opacity-10 text-warning',
+                    'cancelled' => 'bg-secondary bg-opacity-10 text-secondary',
+                    'expired'   => 'bg-danger bg-opacity-10 text-danger',
+                ][$account['subscription_status']] ?? 'bg-light text-muted';
+              ?>
+              <span class="badge rounded-pill <?= $statusBadge ?>"><?= e(ucfirst(str_replace('_',' ', $account['subscription_status']))) ?></span>
+            </div>
+          </div>
+          <?php if ($account['subscription_expires_at']): ?>
+          <div class="col-12">
+            <div class="text-muted small">
+              <?= $account['subscription_status'] === 'cancelled' ? 'Access ends' : 'Renews / expires' ?>
+            </div>
+            <div class="fw-semibold"><?= date('F j, Y', strtotime($account['subscription_expires_at'])) ?></div>
+          </div>
+          <?php endif; ?>
+        </div>
+
+        <?php if ($account['subscription_status'] === 'cancelled'): ?>
+        <div class="alert alert-secondary small mb-0">
+          <i class="bi bi-info-circle me-1"></i>
+          Your subscription is cancelled<?= $account['subscription_expires_at'] ? ' and access will end on ' . date('F j, Y', strtotime($account['subscription_expires_at'])) : '' ?>.
+        </div>
+        <?php else: ?>
+        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelSubscriptionModal">
+          <i class="bi bi-x-circle me-1"></i> Cancel Plan
+        </button>
+        <?php endif; ?>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Cancel Subscription Modal -->
+<div class="modal fade" id="cancelSubscriptionModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-bold text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Cancel Subscription</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST">
+        <div class="modal-body">
+          <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">
+          <input type="hidden" name="action" value="cancel_subscription">
+          <p class="small mb-0">
+            You'll keep full access to <?= e($planLabel ?? 'your plan') ?> until
+            <?= $account['subscription_expires_at'] ? date('F j, Y', strtotime($account['subscription_expires_at'])) : 'the end of your current billing period' ?>.
+            After that, your account will no longer be billed and access will be restricted until you resubscribe.
+          </p>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-light border btn-sm" data-bs-dismiss="modal">Keep My Plan</button>
+          <button type="submit" class="btn btn-danger btn-sm">
+            <i class="bi bi-x-circle me-1"></i> Yes, Cancel My Plan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
+
+<?= renderGeoDataScript() ?>
+<script src="<?= APP_URL ?>/assets/js/geo-fields.js"></script>
 <script>
 (function(){
-  // ── Tab switching to show logo panel ──────────────────────
-  const logoTab   = document.querySelector('[href="#tabLogo"]');
+  // ── Tab switching to show logo / subscription panels ──────
   const logoPanel = document.getElementById('tabLogoPanel');
+  const subPanel  = document.getElementById('tabSubscriptionPanel');
   const mainForm  = document.getElementById('settingsForm');
 
   document.querySelectorAll('[data-bs-toggle="tab"]').forEach(tab => {
     tab.addEventListener('shown.bs.tab', function(e) {
       const target = e.target.getAttribute('href');
-      if (target === '#tabLogo') {
-        logoPanel.style.display = 'block';
-        mainForm.querySelector('.tab-content').style.display = 'none';
-        mainForm.querySelector('.mt-4').style.display = 'none';
-      } else {
-        logoPanel.style.display = 'none';
-        mainForm.querySelector('.tab-content').style.display = 'block';
-        mainForm.querySelector('.mt-4').style.display = 'block';
-      }
+      logoPanel.style.display = (target === '#tabLogo') ? 'block' : 'none';
+      if (subPanel) subPanel.style.display = (target === '#tabSubscription') ? 'block' : 'none';
+      const showMain = (target !== '#tabLogo' && target !== '#tabSubscription');
+      mainForm.querySelector('.tab-content').style.display = showMain ? 'block' : 'none';
+      mainForm.querySelector('.mt-4').style.display = showMain ? 'block' : 'none';
     });
   });
 
   // ── Live business preview ─────────────────────────────────
+  // Delegated on the form (not bound to specific elements at load time)
+  // because geo-fields.js swaps the state select/input's `name` attribute
+  // and rebuilds the country/state markup after this script runs.
   const map = {
     'business_name':    'previewName',
     'business_address': 'previewAddress',
     'business_email':   'previewEmail',
-    'business_phone':   'previewPhone',
     'business_website': 'previewWebsite',
     'business_country': 'previewCountry',
   };
-  Object.keys(map).forEach(name => {
-    const input = document.querySelector(`[name="${name}"]`);
-    const el    = document.getElementById(map[name]);
-    if (input && el) {
-      input.addEventListener('input', () => el.textContent = input.value);
-    }
-  });
-
-  // Combined city/state/zip preview
-  ['business_city','business_state','business_zip'].forEach(name => {
-    const input = document.querySelector(`[name="${name}"]`);
-    if (input) input.addEventListener('input', updateCityState);
-  });
   function updateCityState() {
     const city  = document.querySelector('[name=business_city]')?.value  || '';
-    const state = document.querySelector('[name=business_state]')?.value || '';
+    const state = document.querySelector('[data-geo-group=biz][data-geo=state-select]')?.value
+               || document.querySelector('[data-geo-group=biz][data-geo=state-input]')?.value || '';
     const zip   = document.querySelector('[name=business_zip]')?.value   || '';
     const el    = document.getElementById('previewCityState');
     if (el) el.textContent = [city, state, zip].filter(Boolean).join(', ');
+  }
+  function updatePhonePreview() {
+    const hidden = document.querySelector('[data-geo-group=biz][data-geo=phone-hidden]');
+    const el     = document.getElementById('previewPhone');
+    if (hidden && el) el.textContent = hidden.value;
+  }
+  mainForm.addEventListener('input', handlePreviewEvent);
+  mainForm.addEventListener('change', handlePreviewEvent);
+  function handlePreviewEvent(e) {
+    const t = e.target;
+    if (t.name && map[t.name]) {
+      const el = document.getElementById(map[t.name]);
+      if (el) el.textContent = t.value;
+    }
+    if (t.name === 'business_city' || t.name === 'business_zip' || t.dataset.geo === 'state-select' || t.dataset.geo === 'state-input') {
+      updateCityState();
+    }
+    if (t.dataset.geo === 'phone' || t.dataset.geo === 'country') {
+      updatePhonePreview();
+    }
   }
 
   // ── Logo file preview ─────────────────────────────────────

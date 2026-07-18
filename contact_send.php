@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verifyCsrf($_POST['csrf_token'] ??
 
 $name    = trim($_POST['name']    ?? '');
 $email   = trim($_POST['email']   ?? '');
+$phone   = trim($_POST['phone']   ?? '');
 $message = trim($_POST['message'] ?? '');
 
 if ($name === '' || $message === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -23,7 +24,7 @@ if ($name === '' || $message === '' || !filter_var($email, FILTER_VALIDATE_EMAIL
     redirect('/contact.php');
 }
 
-$to = getSetting('business_email', MAIL_FROM_EMAIL);
+$to = COMPANY_EMAIL;
 
 $mail = new PHPMailer(true);
 try {
@@ -44,7 +45,7 @@ try {
     $mail->addAddress($to);
     $mail->addReplyTo($email, $name);
     $mail->Subject = 'Contact Form — ' . $name;
-    $mail->Body    = "From: {$name} <{$email}>\n\n{$message}";
+    $mail->Body    = "From: {$name} <{$email}>" . ($phone !== '' ? "\nPhone: {$phone}" : '') . "\n\n{$message}";
     $mail->send();
 
     setFlash('success', 'Thanks — your message has been sent. We\'ll get back to you soon.');

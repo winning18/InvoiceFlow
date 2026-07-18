@@ -47,7 +47,10 @@ updateGuestBusinessInfo(
     trim($_POST['business_name']    ?? ''),
     trim($_POST['business_email']   ?? ''),
     trim($_POST['business_phone']   ?? ''),
-    trim($_POST['business_address'] ?? '')
+    trim($_POST['business_address'] ?? ''),
+    trim($_POST['business_state']   ?? ''),
+    trim($_POST['business_zip']     ?? ''),
+    trim($_POST['business_country'] ?? '')
 );
 
 if (($_POST['remove_logo'] ?? '0') === '1') {
