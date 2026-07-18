@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $confirm  = $_POST['confirm_password'] ?? '';
         $newsletter = isset($_POST['newsletter']) ? 1 : 0;
 
-        if (strlen($password) < 8)        $errors[] = 'Password must be at least 8 characters.';
+        $errors = array_merge($errors, validatePasswordComplexity($password));
         if ($password !== $confirm)       $errors[] = 'Passwords do not match.';
 
         if (empty($errors)) {
@@ -107,11 +107,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       </div>
       <div class="mb-3">
         <label class="form-label small fw-semibold">Password</label>
-        <input type="password" name="password" class="form-control" minlength="8" required>
+        <div class="input-group">
+          <input type="password" name="password" id="signupPassword" class="form-control" minlength="8" required
+                 data-pw="input" data-pw-group="signup">
+          <button type="button" class="btn btn-outline-secondary" onclick="togglePwd('signupPassword')" tabindex="-1">
+            <i class="bi bi-eye" id="signupPasswordIcon"></i>
+          </button>
+        </div>
+        <div data-pw="meter" data-pw-group="signup"></div>
       </div>
       <div class="mb-3">
         <label class="form-label small fw-semibold">Confirm Password</label>
-        <input type="password" name="confirm_password" class="form-control" minlength="8" required>
+        <div class="input-group">
+          <input type="password" name="confirm_password" id="signupConfirmPassword" class="form-control" minlength="8" required
+                 data-pw="confirm" data-pw-group="signup">
+          <button type="button" class="btn btn-outline-secondary" onclick="togglePwd('signupConfirmPassword')" tabindex="-1">
+            <i class="bi bi-eye" id="signupConfirmPasswordIcon"></i>
+          </button>
+        </div>
+        <div data-pw="confirm-msg" data-pw-group="signup" class="small mt-1"></div>
       </div>
       <div class="form-check mb-4">
         <input class="form-check-input" type="checkbox" name="newsletter" id="newsletterCheck" checked>

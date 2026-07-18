@@ -155,10 +155,17 @@ require_once __DIR__ . '/../includes/header.php';
             invoice<?= $totalRows !== 1 ? 's' : '' ?> found
         </p>
     </div>
+    <?php if (!empty($subscriptionExpired)): ?>
+    <a href="<?= APP_URL ?>/settings/index.php" class="btn btn-outline-danger rounded-3"
+       title="Your subscription has expired — renew to create new invoices">
+        <i class="bi bi-exclamation-triangle me-1"></i> Renew to Create
+    </a>
+    <?php else: ?>
     <a href="<?= APP_URL ?>/invoices/create.php"
        class="btn btn-primary rounded-3">
         <i class="bi bi-plus-lg me-1"></i> New Invoice
     </a>
+    <?php endif; ?>
 </div>
 
 <!-- ── FILTERS ───────────────────────────────────────────── -->

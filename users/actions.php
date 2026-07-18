@@ -28,16 +28,28 @@ $selfId    = (int)$_SESSION['user_id'];
 $accountId = (int)$_SESSION['account_id'];
 
 /**
- * Generate a random secure password.
+ * Generate a random secure password that always satisfies
+ * validatePasswordComplexity() — one char from each required class is
+ * seeded explicitly, since a purely random draw from a mixed pool can
+ * (rarely but really) miss a whole class, e.g. an all-letters string.
  */
 function generateRandomPassword(int $length = 12): string {
-    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%^&*';
-    $pwd   = '';
-    $max   = strlen($chars) - 1;
-    for ($i=0; $i<$length; $i++) {
-        $pwd .= $chars[random_int(0, $max)];
+    $upper  = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    $lower  = 'abcdefghjkmnpqrstuvwxyz';
+    $digit  = '23456789';
+    $symbol = '!@#$%^&*';
+    $all    = $upper . $lower . $digit . $symbol;
+
+    $pwd = [$upper[random_int(0, strlen($upper)-1)],
+            $lower[random_int(0, strlen($lower)-1)],
+            $digit[random_int(0, strlen($digit)-1)],
+            $symbol[random_int(0, strlen($symbol)-1)]];
+
+    for ($i = count($pwd); $i < $length; $i++) {
+        $pwd[] = $all[random_int(0, strlen($all)-1)];
     }
-    return $pwd;
+    shuffle($pwd);
+    return implode('', $pwd);
 }
 
 /**
@@ -159,8 +171,11 @@ if ($action === 'create') {
     // If admin leaves password blank, generate one
     if ($password === '') {
         $password = generateRandomPassword(12);
-    } elseif (strlen($password) < 8) {
-        echo json_encode(['success'=>false,'message'=>'Password must be at least 8 characters.']); exit;
+    } else {
+        $pwErrors = validatePasswordComplexity($password);
+        if (!empty($pwErrors)) {
+            echo json_encode(['success'=>false,'message'=>$pwErrors[0]]); exit;
+        }
     }
 
     // Check duplicate email within this account
@@ -230,8 +245,9 @@ if ($action === 'update') {
     }
 
     if ($password) {
-        if (strlen($password) < 8) {
-            echo json_encode(['success'=>false,'message'=>'Password must be at least 8 characters.']); exit;
+        $pwErrors = validatePasswordComplexity($password);
+        if (!empty($pwErrors)) {
+            echo json_encode(['success'=>false,'message'=>$pwErrors[0]]); exit;
         }
         $db->prepare("
             UPDATE users

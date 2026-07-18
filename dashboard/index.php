@@ -95,7 +95,7 @@ require_once __DIR__ . '/../includes/header.php';
     <!-- Total Invoices -->
     <div class="col-6 col-md-4 col-xl">
         <div class="card stat-card border-0 shadow-sm rounded-4 h-100">
-            <div class="card-body p-4">
+            <div class="card-body p-3 p-xl-4">
                 <div class="d-flex align-items-start justify-content-between mb-3">
                     <div class="rounded-3 p-3 bg-primary-subtle">
                         <i class="bi bi-file-earmark-text-fill text-primary fs-4"></i>
@@ -113,9 +113,9 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <!-- Total Revenue -->
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md-4 col-xl">
         <div class="card stat-card border-0 shadow-sm rounded-4 h-100">
-            <div class="card-body p-4">
+            <div class="card-body p-3 p-xl-4">
                 <div class="d-flex align-items-start justify-content-between mb-3">
                     <div class="rounded-3 p-3 bg-success-subtle">
                         <i class="bi bi-cash-coin text-success fs-4"></i>
@@ -133,9 +133,9 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <!-- Outstanding -->
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md-4 col-xl">
         <div class="card stat-card border-0 shadow-sm rounded-4 h-100">
-            <div class="card-body p-4">
+            <div class="card-body p-3 p-xl-4">
                 <div class="d-flex align-items-start justify-content-between mb-3">
                     <div class="rounded-3 p-3 bg-warning-subtle">
                         <i class="bi bi-hourglass-split text-warning fs-4"></i>
@@ -153,9 +153,9 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <!-- Customers -->
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md-4 col-xl">
         <div class="card stat-card border-0 shadow-sm rounded-4 h-100">
-            <div class="card-body p-4">
+            <div class="card-body p-3 p-xl-4">
                 <div class="d-flex align-items-start justify-content-between mb-3">
                     <div class="rounded-3 p-3 bg-info-subtle">
                         <i class="bi bi-people-fill text-info fs-4"></i>
@@ -173,9 +173,9 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <!-- Products -->
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md-4 col-xl">
         <div class="card stat-card border-0 shadow-sm rounded-4 h-100">
-            <div class="card-body p-4">
+            <div class="card-body p-3 p-xl-4">
                 <div class="d-flex align-items-start justify-content-between mb-3">
                     <div class="rounded-3 p-3"
                          style="background:rgba(67, 56, 202,0.12);">
@@ -237,10 +237,17 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="card-header bg-transparent border-0 pt-4 px-4">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
             <h6 class="fw-semibold mb-0">Recent Invoices</h6>
+            <?php if (!empty($subscriptionExpired)): ?>
+            <a href="<?= APP_URL ?>/settings/index.php" class="btn btn-sm btn-outline-danger rounded-3"
+               title="Your subscription has expired — renew to create new invoices">
+                <i class="bi bi-exclamation-triangle me-1"></i> Renew to Create
+            </a>
+            <?php else: ?>
             <a href="<?= APP_URL ?>/invoices/create.php"
                class="btn btn-sm btn-primary rounded-3">
                 <i class="bi bi-plus-lg me-1"></i> New Invoice
             </a>
+            <?php endif; ?>
         </div>
     </div>
     <div class="card-body px-0 pb-2">

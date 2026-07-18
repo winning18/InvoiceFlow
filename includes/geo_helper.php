@@ -328,6 +328,58 @@ if (!function_exists('getZipPlaceholder')) {
 
 }
 
+if (!function_exists('getPhoneFormatMap')) {
+
+    /**
+     * Digit-grouping pattern per country for the local (post-dial-code)
+     * part of a phone number — e.g. Ghana => [2,3,4] renders "24 123
+     * 4567". Every pattern sums to 10 or fewer digits: the app enforces
+     * a hard 10-digit cap on phone input everywhere, so groupings are
+     * illustrative spacing for readability, not a claim of telecom
+     * accuracy for every country's real numbering plan. '__default__'
+     * is used for any country not explicitly listed here.
+     */
+    function getPhoneFormatMap(): array {
+        return [
+            '__default__'          => [3, 3, 4],
+            'United States'        => [3, 3, 4],
+            'Canada'                => [3, 3, 4],
+            'Nigeria'               => [3, 3, 4],
+            'Ghana'                 => [2, 3, 4],
+            'India'                 => [5, 5],
+            'Australia'             => [3, 3, 3],
+            'United Kingdom'        => [4, 3, 3],
+            'Germany'               => [3, 3, 4],
+            'Mexico'                => [2, 4, 4],
+            'Brazil'                => [2, 4, 4],
+            'South Africa'          => [2, 3, 4],
+            'United Arab Emirates'  => [2, 3, 4],
+            'Kenya'                 => [3, 3, 3],
+            'Pakistan'              => [3, 3, 4],
+            'Egypt'                 => [3, 3, 4],
+            'Indonesia'             => [3, 4, 3],
+            'Philippines'           => [3, 3, 4],
+            'Malaysia'              => [2, 3, 4],
+            'China'                 => [3, 3, 4],
+            'Argentina'             => [2, 4, 4],
+            'Italy'                 => [3, 3, 4],
+            'Spain'                 => [3, 3, 3],
+            'France'                => [3, 3, 3],
+            'Turkey'                => [3, 3, 4],
+            'Saudi Arabia'          => [2, 3, 4],
+            'New Zealand'           => [2, 3, 4],
+            'Ethiopia'              => [2, 3, 4],
+            'Tanzania'              => [3, 3, 3],
+            'Uganda'                => [3, 3, 3],
+            'Zimbabwe'              => [2, 3, 4],
+            'Colombia'              => [3, 3, 4],
+            'Peru'                  => [3, 3, 3],
+            'Switzerland'           => [2, 3, 4],
+        ];
+    }
+
+}
+
 if (!function_exists('getGeoJsForOptions')) {
 
     /**
@@ -335,14 +387,14 @@ if (!function_exists('getGeoJsForOptions')) {
      * dial code + state list per country, keyed the same as the <option
      * value> so the JS can look either up directly from the selected text.
      *
-     * @return array{dial: array<string,string>, states: array<string,string[]>}
+     * @return array{dial: array<string,string>, states: array<string,string[]>, phoneFormats: array<string,int[]>}
      */
     function getGeoJsForOptions(): array {
         $dial = [];
         foreach (getCountryOptions() as $name => $info) {
             $dial[$name] = $info['dial'];
         }
-        return ['dial' => $dial, 'states' => getCountryStatesMap()];
+        return ['dial' => $dial, 'states' => getCountryStatesMap(), 'phoneFormats' => getPhoneFormatMap()];
     }
 
 }

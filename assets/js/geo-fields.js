@@ -64,11 +64,40 @@
     return GEO.dial[countryName] || '';
   }
 
-  // Cheap: just recompute the hidden combined phone value from the
-  // current dial code + local digits. Safe to call on every keystroke —
-  // does NOT touch the state <select>'s option list.
+  function phoneFormatFor(countryName) {
+    var GEO = window.GEO_DATA || {};
+    var formats = GEO.phoneFormats || {};
+    return formats[countryName] || formats['__default__'] || [3, 3, 4];
+  }
+
+  // Every phone field in the app caps at 10 raw digits; group them with
+  // spaces per the current country's pattern (falls back to 3-3-4). Some
+  // country patterns sum to fewer than 10 (e.g. Ghana's 2-3-4 = 9) — the
+  // final group absorbs any digits beyond the pattern's own total rather
+  // than spilling into an orphaned extra group.
+  function formatPhoneDigits(digits, pattern) {
+    digits = digits.replace(/\D/g, '').slice(0, 10);
+    var out = [];
+    var i = 0;
+    for (var p = 0; p < pattern.length && i < digits.length; p++) {
+      var isLast = (p === pattern.length - 1);
+      var len = isLast ? (digits.length - i) : pattern[p];
+      out.push(digits.substr(i, len));
+      i += len;
+    }
+    return out.join(' ');
+  }
+
+  // Cheap: reformats the visible local-digits field (10-digit cap +
+  // country-appropriate spacing) and recomputes the hidden combined
+  // phone value. Safe to call on every keystroke — does NOT touch the
+  // state <select>'s option list.
   function syncPhone(group, root) {
     var f = fields(group, root);
+    if (f.phone) {
+      var pattern = f.country ? phoneFormatFor(f.country.value) : [3, 3, 4];
+      f.phone.value = formatPhoneDigits(f.phone.value, pattern);
+    }
     if (!f.phoneHidden) return;
     var dial  = f.country ? dialFor(f.country.value) : '';
     var local = f.phone ? f.phone.value.trim() : '';
@@ -133,11 +162,15 @@
   function setPhone(group, fullValue, root) {
     var f = fields(group, root);
     if (!f.phoneHidden) return;
-    f.phoneHidden.value = fullValue || '';
     if (f.phone) {
       var existing = (fullValue || '').trim();
       var dial = f.country ? dialFor(f.country.value) : '';
-      f.phone.value = (dial && existing.indexOf(dial) === 0) ? existing.slice(dial.length).trim() : existing;
+      var local = (dial && existing.indexOf(dial) === 0) ? existing.slice(dial.length).trim() : existing;
+      var pattern = f.country ? phoneFormatFor(f.country.value) : [3, 3, 4];
+      f.phone.value = formatPhoneDigits(local, pattern);
+      f.phoneHidden.value = f.phone.value ? (dial + ' ' + f.phone.value).trim() : '';
+    } else {
+      f.phoneHidden.value = fullValue || '';
     }
   }
 

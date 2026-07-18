@@ -39,9 +39,10 @@ if ($error === '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $new     = $_POST['new_password']     ?? '';
         $confirm = $_POST['confirm_password'] ?? '';
+        $pwErrors = validatePasswordComplexity($new);
 
-        if (strlen($new) < 8) {
-            $formError = 'New password must be at least 8 characters.';
+        if (!empty($pwErrors)) {
+            $formError = $pwErrors[0];
         } elseif ($new !== $confirm) {
             $formError = 'Passwords do not match.';
         } else {
@@ -99,11 +100,15 @@ $pageTitle = 'Reset Password';
         <input type="hidden" name="token" value="<?= e($token) ?>">
         <div class="mb-3">
           <label class="form-label small fw-semibold">New Password</label>
-          <input type="password" name="new_password" class="form-control" required minlength="8" autofocus>
+          <input type="password" name="new_password" class="form-control" required minlength="8" autofocus
+                 data-pw="input" data-pw-group="reset">
+          <div data-pw="meter" data-pw-group="reset"></div>
         </div>
         <div class="mb-3">
           <label class="form-label small fw-semibold">Confirm New Password</label>
-          <input type="password" name="confirm_password" class="form-control" required minlength="8">
+          <input type="password" name="confirm_password" class="form-control" required minlength="8"
+                 data-pw="confirm" data-pw-group="reset">
+          <div data-pw="confirm-msg" data-pw-group="reset" class="small mt-1"></div>
         </div>
         <button type="submit" class="btn if-btn-gradient w-100 py-2">Update Password</button>
       </form>

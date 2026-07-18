@@ -333,11 +333,13 @@ require_once __DIR__ . '/../includes/header.php';
                        class="form-control"
                        minlength="8"
                        placeholder="Leave blank to auto-generate"
-                       autocomplete="new-password">
+                       autocomplete="new-password"
+                       data-pw="input" data-pw-group="addUser">
                 <button type="button" class="btn btn-outline-secondary" onclick="togglePwd('addPassword')">
                   <i class="bi bi-eye" id="addPasswordIcon"></i>
                 </button>
               </div>
+              <div data-pw="meter" data-pw-group="addUser"></div>
               <div class="form-text">
                 Leave blank to generate a secure password automatically.
               </div>
@@ -410,11 +412,13 @@ require_once __DIR__ . '/../includes/header.php';
                        class="form-control"
                        minlength="8"
                        placeholder="Leave blank to keep current"
-                       autocomplete="new-password">
+                       autocomplete="new-password"
+                       data-pw="input" data-pw-group="editUser">
                 <button type="button" class="btn btn-outline-secondary" onclick="togglePwd('editPassword')">
                   <i class="bi bi-eye" id="editPasswordIcon"></i>
                 </button>
               </div>
+              <div data-pw="meter" data-pw-group="editUser"></div>
             </div>
           </div>
         </div>
@@ -435,16 +439,12 @@ require_once __DIR__ . '/../includes/header.php';
 .bg-purple { background-color: #7c3aed !important; }
 </style>
 
+<script src="<?= APP_URL ?>/assets/js/password-strength.js"></script>
 <script>
 const CSRF = '<?= $csrfToken ?>';
 const BASE = '<?= APP_URL ?>/users/actions.php';
 
-function togglePwd(id) {
-  const inp  = document.getElementById(id);
-  const icon = document.getElementById(id + 'Icon');
-  if (inp.type === 'password') { inp.type = 'text';     icon.className = 'bi bi-eye-slash'; }
-  else                         { inp.type = 'password'; icon.className = 'bi bi-eye'; }
-}
+// togglePwd() is provided globally by assets/js/password-strength.js
 
 // Add User
 document.getElementById('addUserForm').addEventListener('submit', function(e) {
@@ -474,7 +474,9 @@ function editUser(u) {
   document.getElementById('editEmail').value    = u.email;
   document.getElementById('editRole').value     = u.role;
   document.getElementById('editActive').value   = u.is_active;
-  document.getElementById('editPassword').value = '';
+  const editPwField = document.getElementById('editPassword');
+  editPwField.value = '';
+  editPwField.dispatchEvent(new Event('input'));
   new bootstrap.Modal(document.getElementById('editUserModal')).show();
 }
 

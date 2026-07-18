@@ -54,6 +54,9 @@ CREATE TABLE accounts (
                                  'expired'
                              )             NOT NULL DEFAULT 'active',
     subscription_expires_at  DATE              NULL DEFAULT NULL,
+    reminder_7d_sent         TINYINT(1)    NOT NULL DEFAULT 0 COMMENT 'expiry reminder cron dedup flags',
+    reminder_3d_sent         TINYINT(1)    NOT NULL DEFAULT 0,
+    reminder_1d_sent         TINYINT(1)    NOT NULL DEFAULT 0,
     created_at               TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at               TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
                                                      ON UPDATE CURRENT_TIMESTAMP,
@@ -706,6 +709,33 @@ CREATE TABLE categories (
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_unicode_ci
   COMMENT='Product/service categories, per account';
+
+
+-- ============================================================
+--  TABLE: login_otps
+--  Login one-time-code verification (email 2FA)
+-- ============================================================
+CREATE TABLE login_otps (
+    id         INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    user_id    INT UNSIGNED    NOT NULL,
+    code_hash  CHAR(64)        NOT NULL COMMENT 'sha256 hex of the 6-digit code emailed to the user',
+    expires_at DATETIME        NOT NULL,
+    used_at    DATETIME            NULL DEFAULT NULL,
+    attempts   TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    created_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    KEY idx_login_otps_user (user_id),
+
+    CONSTRAINT fk_login_otps_user
+        FOREIGN KEY (user_id) REFERENCES users (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Login one-time-code verification (email 2FA)';
 
 
 -- ============================================================

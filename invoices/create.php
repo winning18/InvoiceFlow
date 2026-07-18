@@ -6,9 +6,14 @@
 require_once __DIR__ . '/../config/app.php';
 requireLogin();
 
+$accountId = (int) $_SESSION['account_id'];
+if (isSubscriptionExpired($accountId)) {
+    setFlash('danger', 'Your subscription has expired. Renew your plan in Settings to create new invoices.');
+    redirect('/invoices/index.php');
+}
+
 $pageTitle     = 'New Invoice';
 $db            = Database::getInstance();
-$accountId     = (int) $_SESSION['account_id'];
 $invoiceNumber = generateInvoiceNumber($accountId);
 
 // ── Fetch customers ───────────────────────────────────────────

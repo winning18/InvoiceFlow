@@ -121,8 +121,16 @@ $currencySymbol = getCurrencySymbol($chargeCurrency);
     <div id="paymentError" class="alert alert-danger rounded-3 d-none"></div>
 
     <form id="billingForm">
-      <p class="if-section-title text-muted small fw-semibold text-uppercase mb-2">Billing Address</p>
+      <p class="if-section-title text-muted small fw-semibold text-uppercase mb-2">Business Address</p>
       <div class="row g-3 mb-3">
+        <div class="col-12">
+          <label class="form-label small fw-semibold">Phone Number</label>
+          <div class="input-group">
+            <span class="input-group-text" data-geo="dial" data-geo-group="billing">+__</span>
+            <input type="tel" id="billing_phone" class="form-control" data-geo="phone" data-geo-group="billing" placeholder="20 123 4567" required>
+          </div>
+          <input type="hidden" id="billing_phone_hidden" data-geo="phone-hidden" data-geo-group="billing">
+        </div>
         <div class="col-12">
           <label class="form-label small fw-semibold">Address</label>
           <input type="text" id="billing_address" class="form-control" required>
@@ -132,8 +140,19 @@ $currencySymbol = getCurrencySymbol($chargeCurrency);
           <input type="text" id="billing_city" class="form-control" required>
         </div>
         <div class="col-md-6">
+          <label class="form-label small fw-semibold">State / Province</label>
+          <select id="billing_state_select" class="form-select" data-geo="state-select" data-geo-group="billing" style="display:none"></select>
+          <input type="text" id="billing_state" class="form-control" data-geo="state-input" data-geo-group="billing" placeholder="State / Province">
+        </div>
+        <div class="col-md-6">
           <label class="form-label small fw-semibold">ZIP / Postal Code</label>
-          <input type="text" id="billing_zip" class="form-control" required>
+          <input type="text" id="billing_zip" class="form-control" data-geo="zip" data-geo-group="billing" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Country</label>
+          <select id="billing_country" class="form-select" data-geo="country" data-geo-group="billing" required>
+            <?= renderCountrySelectOptions($_SESSION['signup']['country'] ?? '') ?>
+          </select>
         </div>
       </div>
 
@@ -172,6 +191,8 @@ $currencySymbol = getCurrencySymbol($chargeCurrency);
 </div>
 
 <?php require __DIR__ . '/../includes/public_footer.php'; ?>
+<?= renderGeoDataScript() ?>
+<script src="<?= APP_URL ?>/assets/js/geo-fields.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.all.min.js"></script>
 <script>
@@ -185,9 +206,11 @@ const EMAIL       = '<?= e($_SESSION['signup']['email']) ?>';
 const CSRF        = '<?= csrfToken() ?>';
 
 function billingValid() {
-  return document.getElementById('billing_address').value.trim()
+  return document.getElementById('billing_phone').value.trim()
+      && document.getElementById('billing_address').value.trim()
       && document.getElementById('billing_city').value.trim()
-      && document.getElementById('billing_zip').value.trim();
+      && document.getElementById('billing_zip').value.trim()
+      && document.getElementById('billing_country').value.trim();
 }
 
 function showError(msg) {
@@ -215,12 +238,19 @@ function runProcessingSteps(cb) {
 }
 
 function verifyOnServer(reference, simulateResult) {
+  const stateSelect = document.getElementById('billing_state_select');
+  const stateInput  = document.getElementById('billing_state');
+  const billingState = (stateSelect && stateSelect.offsetParent !== null) ? stateSelect.value : stateInput.value;
+
   const body = new URLSearchParams({
     csrf_token: CSRF,
     reference: reference,
+    billing_phone: document.getElementById('billing_phone_hidden').value.trim(),
     billing_address: document.getElementById('billing_address').value.trim(),
     billing_city: document.getElementById('billing_city').value.trim(),
+    billing_state: billingState.trim(),
     billing_zip: document.getElementById('billing_zip').value.trim(),
+    billing_country: document.getElementById('billing_country').value.trim(),
   });
   if (simulateResult) body.append('simulate_result', simulateResult);
 

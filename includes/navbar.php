@@ -20,11 +20,20 @@ if (!isset($pageTitle)) $pageTitle = APP_NAME;
     </div>
 
     <!-- Quick Actions -->
+    <?php if (!empty($subscriptionExpired)): ?>
+    <a href="<?= APP_URL ?>/settings/index.php"
+       class="btn btn-sm btn-outline-danger rounded-3 d-none d-md-inline-flex align-items-center gap-1"
+       title="Your subscription has expired — renew to create new invoices">
+        <i class="bi bi-exclamation-triangle"></i>
+        <span>Renew to Create</span>
+    </a>
+    <?php else: ?>
     <a href="<?= APP_URL ?>/invoices/create.php"
        class="btn btn-sm btn-primary rounded-3 d-none d-md-inline-flex align-items-center gap-1">
         <i class="bi bi-plus-lg"></i>
         <span>New Invoice</span>
     </a>
+    <?php endif; ?>
 
     <!-- Dark mode toggle -->
     <button class="btn btn-sm btn-light rounded-3 border"

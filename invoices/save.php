@@ -17,9 +17,14 @@ if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
     exit;
 }
 
+$accountId = (int) ($_SESSION['account_id'] ?? 0);
+if (isSubscriptionExpired($accountId)) {
+    echo json_encode(['success'=>false,'message'=>'Your subscription has expired. Renew your plan in Settings to create new invoices.']);
+    exit;
+}
+
 // ── Inputs ────────────────────────────────────────────────────
 $userId        = (int)   ($_SESSION['user_id']     ?? 0);
-$accountId     = (int)   ($_SESSION['account_id']  ?? 0);
 $customerId    = (int)   ($_POST['customer_id']    ?? 0);
 $issueDate     = trim($_POST['issue_date']         ?? '');
 $dueDate       = trim($_POST['due_date']           ?? '');

@@ -73,36 +73,18 @@ if (!$user || !password_verify($password, $user['password'])) {
     redirect(loginReturnPath());
 }
 
-// Regenerate session ID — prevent session fixation
-session_regenerate_id(true);
-
-// Store user in session
-$_SESSION['user_id']     = (int) $user['id'];
-$_SESSION['account_id']  = (int) $user['account_id'];
-$_SESSION['user_name']   =       $user['name'];
-$_SESSION['user_email']  =       $user['email'];
-$_SESSION['user_role']   =       $user['role'];
-$_SESSION['user_avatar'] = $user['avatar'] ?? null;
-
-// Force password change on first login if required
-if (!empty($user['must_change_password'])) {
-    $_SESSION['force_password_change'] = true;
-    $db->prepare("UPDATE users SET last_login = NOW() WHERE id = :id")->execute([':id' => $user['id']]);
-    redirect('/users/profile.php?change_password=1');
+// Password is correct, but the session isn't authenticated yet — a
+// one-time code must be confirmed first (see auth/verify_otp.php).
+// user_id/account_id are deliberately NOT set here, so requireLogin()
+// keeps blocking access until that second factor passes.
+if (!sendLoginOtp((int) $user['id'], $user['email'], $user['name'])) {
+    setFlash('danger', 'Could not send your login code. Please try again.');
+    redirect(loginReturnPath());
 }
 
-// ── Remember Me ──────────────────────────────────────────────
-if ($rememberMe) {
-    setcookie('remember_email', $user['email'], [
-        'expires'  => time() + (86400 * 30),
-        'path'     => '/',
-        'httponly' => true,
-        'samesite' => 'Strict',
-    ]);
-} else {
-    setcookie('remember_email', '', time() - 3600, '/');
-}
+$_SESSION['otp_pending'] = [
+    'user_id'     => (int) $user['id'],
+    'remember_me' => $rememberMe,
+];
 
-$db->prepare("UPDATE users SET last_login = NOW() WHERE id = :id")->execute([':id' => $user['id']]);
-
-redirect('/dashboard/index.php');
+redirect('/auth/verify_otp.php');

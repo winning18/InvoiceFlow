@@ -24,6 +24,41 @@ if (!function_exists('e')) {
     }
 
     /**
+     * True once an account's subscription_expires_at has passed —
+     * checked live against the date rather than trusting
+     * subscription_status, since that only gets flipped to 'expired'
+     * by the daily cron and shouldn't be the sole gate. NULL expiry
+     * (legacy/manual accounts with no subscription lifecycle) never
+     * counts as expired. A cancelled-but-not-yet-expired account keeps
+     * access until this date too — cancellation only stops renewal.
+     */
+    function isSubscriptionExpired(int $accountId): bool {
+        $stmt = Database::getInstance()->prepare(
+            "SELECT subscription_expires_at FROM accounts WHERE id = :id"
+        );
+        $stmt->execute([':id' => $accountId]);
+        $expiresAt = $stmt->fetchColumn();
+        return $expiresAt !== false && $expiresAt !== null && $expiresAt < date('Y-m-d');
+    }
+
+    /**
+     * Password complexity policy shared by every password field in the
+     * app (signup, reset, profile change-password, staff creation):
+     * 8+ chars, at least one uppercase, one lowercase, one digit, one
+     * symbol. Returns a list of human-readable error strings — empty
+     * means the password passes.
+     */
+    function validatePasswordComplexity(string $password): array {
+        $errors = [];
+        if (strlen($password) < 8)               $errors[] = 'Password must be at least 8 characters.';
+        if (!preg_match('/[A-Z]/', $password))    $errors[] = 'Password must include at least one uppercase letter.';
+        if (!preg_match('/[a-z]/', $password))    $errors[] = 'Password must include at least one lowercase letter.';
+        if (!preg_match('/[0-9]/', $password))    $errors[] = 'Password must include at least one number.';
+        if (!preg_match('/[^A-Za-z0-9]/', $password)) $errors[] = 'Password must include at least one symbol (e.g. ! @ # $ %).';
+        return $errors;
+    }
+
+    /**
      * Validates an uploaded image by its actual decoded content — never
      * the client-supplied Content-Type header or filename extension,
      * both of which are attacker-controlled and were previously trusted
@@ -246,5 +281,77 @@ if (!function_exists('e')) {
             error_log('[InvoiceFlow] Email send failed: ' . $mail->ErrorInfo);
             return false;
         }
+    }
+
+    /**
+     * Generates and emails a 6-digit login verification code, expiring
+     * in 5 minutes. Invalidates any previous outstanding code for the
+     * same user first, so only the most recently sent code is valid.
+     */
+    function sendLoginOtp(int $userId, string $email, string $name): bool {
+        $db   = Database::getInstance();
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+        $db->prepare("DELETE FROM login_otps WHERE user_id = :uid AND used_at IS NULL")
+           ->execute([':uid' => $userId]);
+        $db->prepare("
+            INSERT INTO login_otps (user_id, code_hash, expires_at)
+            VALUES (:uid, :hash, DATE_ADD(NOW(), INTERVAL 5 MINUTE))
+        ")->execute([':uid' => $userId, ':hash' => hash('sha256', $code)]);
+
+        require_once __DIR__ . '/../config/mail.php';
+        require_once __DIR__ . '/../vendor/autoload.php';
+
+        $body = 'Hi ' . e($name) . ',<br><br>'
+              . 'Your ' . e(APP_NAME) . ' login code is:<br>'
+              . '<div style="font-size:28px;font-weight:bold;letter-spacing:6px;margin:14px 0;">' . e($code) . '</div>'
+              . 'This code expires in 5 minutes.<br><br>'
+              . 'If you did not try to log in, you can safely ignore this email.';
+
+        return sendEmail($email, $name, 'Your ' . APP_NAME . ' login code', $body);
+    }
+
+    /**
+     * Finishes authenticating a user who has already passed both the
+     * password check and (when applicable) email OTP verification —
+     * shared by auth/login_process.php (no OTP configured) and
+     * auth/verify_otp.php (OTP confirmed) so there is exactly one place
+     * that establishes a logged-in session.
+     */
+    function completeLogin(array $user, bool $rememberMe): never {
+        $db = Database::getInstance();
+
+        // Regenerate session ID — prevent session fixation
+        session_regenerate_id(true);
+
+        $_SESSION['user_id']     = (int) $user['id'];
+        $_SESSION['account_id']  = (int) $user['account_id'];
+        $_SESSION['user_name']   =       $user['name'];
+        $_SESSION['user_email']  =       $user['email'];
+        $_SESSION['user_role']   =       $user['role'];
+        $_SESSION['user_avatar'] = $user['avatar'] ?? null;
+
+        // Force password change on first login if required
+        if (!empty($user['must_change_password'])) {
+            $_SESSION['force_password_change'] = true;
+            $db->prepare("UPDATE users SET last_login = NOW() WHERE id = :id")->execute([':id' => $user['id']]);
+            redirect('/users/profile.php?change_password=1');
+        }
+
+        // ── Remember Me ──────────────────────────────────────────
+        if ($rememberMe) {
+            setcookie('remember_email', $user['email'], [
+                'expires'  => time() + (86400 * 30),
+                'path'     => '/',
+                'httponly' => true,
+                'samesite' => 'Strict',
+            ]);
+        } else {
+            setcookie('remember_email', '', time() - 3600, '/');
+        }
+
+        $db->prepare("UPDATE users SET last_login = NOW() WHERE id = :id")->execute([':id' => $user['id']]);
+
+        redirect('/dashboard/index.php');
     }
 }

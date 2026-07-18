@@ -70,7 +70,12 @@ if (!empty($_COOKIE['remember_email'])) {
           </div>
           <div class="mb-3">
             <label class="form-label small fw-semibold">Password</label>
-            <input type="password" name="password" class="form-control" placeholder="••••••••" required>
+            <div class="input-group">
+              <input type="password" name="password" id="loginPassword" class="form-control" placeholder="••••••••" required>
+              <button type="button" class="btn btn-outline-secondary" onclick="togglePwd('loginPassword')" tabindex="-1">
+                <i class="bi bi-eye" id="loginPasswordIcon"></i>
+              </button>
+            </div>
           </div>
           <div class="d-flex justify-content-between align-items-center mb-3">
             <div class="form-check mb-0">
@@ -102,3 +107,4 @@ if (!empty($_COOKIE['remember_email'])) {
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.all.min.js"></script>
+<script src="<?= APP_URL ?>/assets/js/password-strength.js"></script>

@@ -95,8 +95,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        if (strlen($new) < 8) {
-            setFlash('danger','New password must be at least 8 characters.');
+        $pwErrors = validatePasswordComplexity($new);
+        if (!empty($pwErrors)) {
+            setFlash('danger', $pwErrors[0]);
             redirect('/users/profile.php?change_password=1');
         }
         if ($new !== $confirm) {
@@ -356,12 +357,14 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="col-md-4">
               <label class="form-label fw-semibold small">New Password</label>
               <input type="password" name="new_password" class="form-control"
-                     required minlength="8">
+                     required minlength="8" data-pw="input" data-pw-group="profile">
+              <div data-pw="meter" data-pw-group="profile"></div>
             </div>
             <div class="col-md-4">
               <label class="form-label fw-semibold small">Confirm Password</label>
               <input type="password" name="confirm_password" class="form-control"
-                     required minlength="8">
+                     required minlength="8" data-pw="confirm" data-pw-group="profile">
+              <div data-pw="confirm-msg" data-pw-group="profile" class="small mt-1"></div>
             </div>
           </div>
           <div class="mt-3">
@@ -496,6 +499,7 @@ require_once __DIR__ . '/../includes/header.php';
 .bg-purple   { background-color: #7c3aed !important; }
 </style>
 
+<script src="<?= APP_URL ?>/assets/js/password-strength.js"></script>
 <script>
 document.getElementById('avatarInput')?.addEventListener('change', function(){
   const file = this.files[0];

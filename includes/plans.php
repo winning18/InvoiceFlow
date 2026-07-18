@@ -20,6 +20,7 @@ return [
             '1 user seat',
         ],
         'tiers' => [
+            'single_7d' => ['label' => '7 Days',   'price' => 5.99],
             'single_1m' => ['label' => '1 Month',  'price' => 16.99],
             'single_3m' => ['label' => '3 Months', 'price' => 49.99],
             'single_6m' => ['label' => '6 Months', 'price' => 99.99, 'best' => true],

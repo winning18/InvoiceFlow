@@ -32,8 +32,24 @@ $reference = trim($_POST['reference'] ?? '');
 
 $chosen   = null;
 $category = null;
-$termMonths = ['single_1m' => 1, 'single_3m' => 3, 'single_6m' => 6, 'single_1y' => 12,
-               'business_3m' => 3, 'business_6m' => 6, 'business_1y' => 12][$planSlug] ?? 1;
+// Subscription term per plan slug — 'unit' + 'value' fed straight into a
+// DateTime interval, so day-based tiers (7-day) and month-based tiers
+// both compute an exact calendar expiry (not a day-count approximation
+// of "1 month").
+$termSpecs = [
+    'single_7d'   => ['unit' => 'D', 'value' => 7],
+    'single_1m'   => ['unit' => 'M', 'value' => 1],
+    'single_3m'   => ['unit' => 'M', 'value' => 3],
+    'single_6m'   => ['unit' => 'M', 'value' => 6],
+    'single_1y'   => ['unit' => 'M', 'value' => 12],
+    'business_3m' => ['unit' => 'M', 'value' => 3],
+    'business_6m' => ['unit' => 'M', 'value' => 6],
+    'business_1y' => ['unit' => 'M', 'value' => 12],
+];
+$termSpec = $termSpecs[$planSlug] ?? ['unit' => 'M', 'value' => 1];
+
+$expiresAt = new DateTime('today');
+$expiresAt->add(new DateInterval('P' . $termSpec['value'] . $termSpec['unit']));
 
 foreach ($plans as $plan) {
     if (isset($plan['tiers'][$planSlug])) {
@@ -96,15 +112,37 @@ try {
 
     $stmt = $db->prepare("
         INSERT INTO accounts (business_name, country_code, plan_slug, subscription_status, subscription_expires_at)
-        VALUES (:name, :cc, :plan, 'active', DATE_ADD(CURDATE(), INTERVAL :months MONTH))
+        VALUES (:name, :cc, :plan, 'active', :expires)
     ");
     $stmt->execute([
-        ':name'   => $signup['full_name'] . "'s Business",
-        ':cc'     => $countryCode,
-        ':plan'   => $planSlug,
-        ':months' => $termMonths,
+        ':name'    => $signup['full_name'] . "'s Business",
+        ':cc'      => $countryCode,
+        ':plan'    => $planSlug,
+        ':expires' => $expiresAt->format('Y-m-d'),
     ]);
     $accountId = (int) $db->lastInsertId();
+
+    // Seed the new account's business settings from what they just entered
+    // on the payment step, so Settings isn't blank on first login — the
+    // merchant can still change any of this later.
+    $billingCountry = capLen(trim($_POST['billing_country'] ?? ''), 100);
+    $initialSettings = [
+        'business_name'    => $signup['full_name'] . "'s Business",
+        'business_email'   => $signup['email'],
+        'business_phone'   => capLen(trim($_POST['billing_phone']   ?? ''), 30),
+        'business_address' => trim($_POST['billing_address'] ?? ''),
+        'business_city'    => capLen(trim($_POST['billing_city']    ?? ''), 100),
+        'business_state'   => capLen(trim($_POST['billing_state']   ?? ''), 100),
+        'business_zip'     => capLen(trim($_POST['billing_zip']     ?? ''), 20),
+        'business_country' => $billingCountry !== '' ? $billingCountry : 'United States',
+    ];
+    $settingsStmt = $db->prepare("
+        INSERT INTO settings (account_id, `key`, `value`) VALUES (:aid, :k, :v)
+        ON DUPLICATE KEY UPDATE `value` = :v2
+    ");
+    foreach ($initialSettings as $key => $value) {
+        $settingsStmt->execute([':aid' => $accountId, ':k' => $key, ':v' => $value, ':v2' => $value]);
+    }
 
     // Invoicing default_currency intentionally stays unset here — getSetting()
     // falls back to 'USD' until the merchant explicitly picks another one in
@@ -125,7 +163,7 @@ try {
             'amount'     => $signup['amount'] ?? $chosen['price'] ?? 0,
             'currency'   => $currency,
             'reference'  => $reference,
-            'expires_at' => date('Y-m-d', strtotime("+{$termMonths} months")),
+            'expires_at' => $expiresAt->format('Y-m-d'),
         ]);
         sendEmail($signup['email'], $signup['full_name'], 'Subscription confirmed — ' . APP_NAME, $body);
     } catch (\Throwable $e) {
