@@ -9,9 +9,10 @@ requireLogin();
 $invoiceId = (int)($_GET['id'] ?? 0);
 if ($invoiceId <= 0) { setFlash('danger', 'Invalid invoice.'); redirect('/invoices/index.php'); }
 
-$db   = Database::getInstance();
-$stmt = $db->prepare("SELECT * FROM invoices WHERE id = :id");
-$stmt->execute([':id' => $invoiceId]);
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
+$stmt = $db->prepare("SELECT * FROM invoices WHERE id = :id AND account_id = :aid");
+$stmt->execute([':id' => $invoiceId, ':aid' => $accountId]);
 $inv  = $stmt->fetch();
 
 if (!$inv) { setFlash('danger', 'Invoice not found.'); redirect('/invoices/index.php'); }
@@ -30,15 +31,19 @@ $itemStmt = $db->prepare("
 $itemStmt->execute([':id' => $invoiceId]);
 $existingItems = $itemStmt->fetchAll();
 
-$customers = $db->query("
+$custStmt = $db->prepare("
     SELECT id, name, company, email, address, city, state, zip, country
-    FROM customers WHERE is_active = 1 ORDER BY name ASC
-")->fetchAll();
+    FROM customers WHERE account_id = :aid AND is_active = 1 ORDER BY name ASC
+");
+$custStmt->execute([':aid' => $accountId]);
+$customers = $custStmt->fetchAll();
 
-$products = $db->query("
+$prodStmt = $db->prepare("
     SELECT id, name, description, price, unit, tax_rate
-    FROM products WHERE is_active = 1 ORDER BY name ASC
-")->fetchAll();
+    FROM products WHERE account_id = :aid AND is_active = 1 ORDER BY name ASC
+");
+$prodStmt->execute([':aid' => $accountId]);
+$products = $prodStmt->fetchAll();
 
 $pageTitle = 'Edit ' . $inv['invoice_number'];
 require_once __DIR__ . '/../includes/header.php';
@@ -50,13 +55,13 @@ require_once __DIR__ . '/../includes/header.php';
 .line-item-row .form-control { font-size:.85rem; padding:.35rem .6rem; border-radius:.5rem; }
 .totals-box { background:#f8f9ff; border-radius:.75rem; padding:1.25rem 1.5rem; border:1px solid #e8eaf6; }
 .totals-box .row { padding:.3rem 0; }
-.totals-box .grand-total { font-size:1.2rem; font-weight:700; color:#667eea; border-top:2px solid #e8eaf6; padding-top:.6rem; margin-top:.3rem; }
-.btn-add-row { border:2px dashed #c7d2fe; color:#667eea; background:#f5f3ff; border-radius:.75rem; font-size:.85rem; transition:all .2s; }
-.btn-add-row:hover { background:#ede9fe; border-color:#667eea; color:#4f46e5; }
+.totals-box .grand-total { font-size:1.2rem; font-weight:700; color:#3730A3; border-top:2px solid #e8eaf6; padding-top:.6rem; margin-top:.3rem; }
+.btn-add-row { border:2px dashed #c7d2fe; color:#3730A3; background:#f5f3ff; border-radius:.75rem; font-size:.85rem; transition:all .2s; }
+.btn-add-row:hover { background:#ede9fe; border-color:#3730A3; color:#4f46e5; }
 .remove-row-btn { color:#ef4444; background:none; border:none; cursor:pointer; padding:.25rem .4rem; border-radius:.4rem; transition:background .15s; line-height:1; }
 .remove-row-btn:hover { background:#fee2e2; }
 #itemsTable thead th { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#9ca3af; border-bottom:2px solid #f3f4f6; padding:.5rem .4rem; white-space:nowrap; }
-.product-search-input:focus { border-color:#667eea; box-shadow:0 0 0 3px rgba(102,126,234,.15); }
+.product-search-input:focus { border-color:#3730A3; box-shadow:0 0 0 3px rgba(55, 48, 163,.15); }
 </style>
 
 <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
@@ -379,7 +384,7 @@ function onProductSearch(input, idx) {
                         (p.description ? '<div style="font-size:.75rem;color:#9ca3af;">' + escHtml(p.description) + '</div>' : '') +
                     '</div>' +
                     '<div style="text-align:right;white-space:nowrap;margin-left:12px;">' +
-                        '<div style="font-weight:600;color:#667eea;">$' + parseFloat(p.price).toFixed(2) + '</div>' +
+                        '<div style="font-weight:600;color:#3730A3;">$' + parseFloat(p.price).toFixed(2) + '</div>' +
                         '<div style="font-size:.72rem;color:#9ca3af;">' + escHtml(p.unit || 'pcs') + '</div>' +
                     '</div>' +
                 '</div>';
@@ -483,7 +488,7 @@ function validateInvoice() {
 
     const rows = document.querySelectorAll('.line-item-row');
     if (rows.length === 0) {
-        Swal.fire({ icon:'warning', title:'No Line Items', text:'Please add at least one product.', confirmButtonColor:'#667eea' });
+        Swal.fire({ icon:'warning', title:'No Line Items', text:'Please add at least one product.', confirmButtonColor:'#3730A3' });
         return false;
     }
     let empty = false;
@@ -492,7 +497,7 @@ function validateInvoice() {
         if (!document.getElementById('ppid-' + idx).value) empty = true;
     });
     if (empty) {
-        Swal.fire({ icon:'warning', title:'Incomplete Items', text:'Please select a product for every line item.', confirmButtonColor:'#667eea' });
+        Swal.fire({ icon:'warning', title:'Incomplete Items', text:'Please select a product for every line item.', confirmButtonColor:'#3730A3' });
         return false;
     }
     return true;
@@ -517,18 +522,18 @@ function updateInvoice() {
         if (res.success) {
             Swal.fire({
                 icon:'success', title:'Invoice Updated!', text:res.message,
-                confirmButtonColor:'#667eea', confirmButtonText:'View Invoice'
+                confirmButtonColor:'#3730A3', confirmButtonText:'View Invoice'
             }).then(function() {
                 window.location.href = APP_URL + '/invoices/view.php?id=' + res.invoice_id;
             });
         } else {
-            Swal.fire({ icon:'error', title:'Update Failed', text:res.message||'Something went wrong.', confirmButtonColor:'#667eea' });
+            Swal.fire({ icon:'error', title:'Update Failed', text:res.message||'Something went wrong.', confirmButtonColor:'#3730A3' });
         }
     })
     .catch(function() {
         btn.disabled  = false;
         btn.innerHTML = '<i class="bi bi-check-lg me-1"></i> Update Invoice';
-        Swal.fire({ icon:'error', title:'Network Error', text:'Could not reach the server.', confirmButtonColor:'#667eea' });
+        Swal.fire({ icon:'error', title:'Network Error', text:'Could not reach the server.', confirmButtonColor:'#3730A3' });
     });
 }
 </script>

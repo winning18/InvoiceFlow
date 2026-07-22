@@ -1,4 +1,3 @@
-$ cat > /tmp/invoiceflow_pay/pay/webhook.php << 'PHPEOF'
 <?php
 /**
  * InvoiceFlow - Paystack Webhook Handler
@@ -122,6 +121,3 @@ switch ($event['event'] ?? '') {
 }
 
 exit;
-PHPEOF
-echo "pay/webhook.php done"
-pay/webhook.php done

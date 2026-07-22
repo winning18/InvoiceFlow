@@ -52,9 +52,14 @@ $bizAddrLines = array_filter([
 /* ── Reset ──────────────────────────────────────────── */
 * { margin:0; padding:0; box-sizing:border-box; }
 
+/* Type scale (PDF column, pt — not a 1:1 px->pt map) — role: size/weight
+   title 20pt/500 · total 14pt/500 · heading 11pt/500
+   body 9.5pt/400 · label 8pt/400 · fine print 7.5pt/400
+   Mirrored in includes/guest_pdf_template.php and, in px, in the web views. */
 body {
-    font-family: Helvetica, Arial, sans-serif;
-    font-size: 13px;
+    font-family: 'Inter', 'DejaVu Sans', Helvetica, Arial, sans-serif;
+    font-size: 9.5pt;
+    font-weight: 400;
     color: #1f2937;
     background: #ffffff;
     line-height: 1.5;
@@ -71,37 +76,42 @@ body {
 .header-table td { vertical-align: top; padding: 0; }
 
 .brand-name {
-    font-size: 24px;
-    font-weight: 700;
-    color: #667eea;
+    font-size: 20pt;
+    font-weight: 500;
+    line-height: 1.3;
+    color: #3730A3;
     letter-spacing: -0.3px;
 }
 .brand-sub {
-    font-size: 10px;
+    font-size: 8pt;
+    font-weight: 400;
     color: #9ca3af;
     margin-top: 3px;
     text-transform: uppercase;
     letter-spacing: 0.08em;
 }
 .inv-title {
-    font-size: 30px;
-    font-weight: 700;
+    font-size: 20pt;
+    font-weight: 500;
+    line-height: 1.3;
     color: #1f2937;
     text-align: right;
     letter-spacing: -0.5px;
 }
 .inv-number {
-    font-size: 12px;
+    font-size: 8pt;
+    font-weight: 400;
     color: #6b7280;
     text-align: right;
     margin-top: 4px;
+    font-variant-numeric: tabular-nums;
 }
 .status-badge {
     display: inline-block;
     padding: 3px 12px;
     border-radius: 30px;
-    font-size: 9px;
-    font-weight: 700;
+    font-size: 8pt;
+    font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.1em;
 }
@@ -109,7 +119,7 @@ body {
 /* ── Gradient divider ───────────────────────────────── */
 .divider-gradient {
     height: 3px;
-    background: #667eea;
+    background: #3730A3;
     margin: 18px 0;
     border: none;
 }
@@ -127,6 +137,7 @@ body {
     margin-bottom: 24px;
     background: #f9fafb;
     border-radius: 6px;
+    font-variant-numeric: tabular-nums;
 }
 .meta-table td {
     padding: 10px 16px;
@@ -135,7 +146,8 @@ body {
 }
 .meta-table td:last-child { border-right: none; }
 .meta-label {
-    font-size: 8px;
+    font-size: 8pt;
+    font-weight: 400;
     text-transform: uppercase;
     letter-spacing: 0.12em;
     color: #9ca3af;
@@ -143,12 +155,12 @@ body {
     margin-bottom: 4px;
 }
 .meta-value {
-    font-size: 12px;
-    font-weight: 700;
+    font-size: 9.5pt;
+    font-weight: 400;
     color: #111827;
 }
 .meta-value.overdue { color: #dc2626; }
-.meta-value.accent  { color: #667eea; }
+.meta-value.accent  { color: #3730A3; font-size: 14pt; font-weight: 500; }
 
 /* ── Bill From / Bill To ────────────────────────────── */
 .address-table {
@@ -168,23 +180,25 @@ body {
     border-left: 1px solid #e5e7eb;
 }
 .section-label {
-    font-size: 8px;
-    font-weight: 700;
+    font-size: 8pt;
+    font-weight: 400;
     text-transform: uppercase;
     letter-spacing: 0.12em;
     color: #9ca3af;
     margin-bottom: 8px;
 }
 .addr-name {
-    font-size: 13px;
-    font-weight: 700;
+    font-size: 9.5pt;
+    font-weight: 600; /* SemiBold — deliberate emphasis exception so the
+                          name doesn't disappear into the address below it */
     color: #111827;
     margin-bottom: 4px;
 }
 .addr-detail {
-    font-size: 11px;
+    font-size: 9.5pt;
+    font-weight: 400;
     color: #4b5563;
-    line-height: 1.8;
+    line-height: 1.5;
 }
 
 /* ── Line items table ───────────────────────────────── */
@@ -192,14 +206,15 @@ body {
     width: 100%;
     border-collapse: collapse;
     margin-bottom: 2px;
+    font-variant-numeric: tabular-nums;
 }
 .items-table thead tr {
-    background: #667eea;
+    background: #3730A3;
 }
 .items-table thead th {
     color: #ffffff;
-    font-size: 9px;
-    font-weight: 700;
+    font-size: 8pt;
+    font-weight: 400;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     padding: 9px 10px;
@@ -215,18 +230,21 @@ body {
 }
 .items-table tbody td {
     padding: 9px 10px;
-    font-size: 11px;
+    font-size: 9.5pt;
+    font-weight: 400;
+    line-height: 1.3;
     color: #374151;
     vertical-align: top;
 }
 .items-table tbody td.text-right { text-align: right; }
 .item-name {
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 9.5pt;
+    font-weight: 500; /* emphasis exception, same reasoning as .addr-name */
     color: #111827;
 }
 .item-desc {
-    font-size: 10px;
+    font-size: 7.5pt;
+    font-weight: 400;
     color: #9ca3af;
     margin-top: 2px;
 }
@@ -241,32 +259,35 @@ body {
     width: 260px;
     border-collapse: collapse;
     margin-top: 12px;
+    font-variant-numeric: tabular-nums;
 }
 .totals-table td {
     padding: 5px 10px;
-    font-size: 12px;
+    font-size: 9.5pt;
+    font-weight: 400;
+    line-height: 1.3;
     vertical-align: middle;
 }
 .t-label  { color: #6b7280; text-align: left; }
-.t-amount { text-align: right; font-weight: 500; color: #111827; }
-.t-discount { text-align: right; font-weight: 500; color: #dc2626; }
+.t-amount { text-align: right; font-weight: 400; color: #111827; }
+.t-discount { text-align: right; font-weight: 400; color: #dc2626; }
 .grand-row td {
     border-top: 2px solid #e5e7eb;
     padding-top: 10px;
     padding-bottom: 10px;
-    font-size: 14px;
-    font-weight: 700;
+    font-size: 14pt;
+    font-weight: 500;
 }
 .grand-row .t-label  { color: #111827; }
-.grand-row .t-amount { color: #667eea; font-size: 15px; }
+.grand-row .t-amount { color: #3730A3; font-size: 14pt; }
 
 .balance-row td {
     background: #fef2f2;
     color: #dc2626;
-    font-weight: 700;
-    font-size: 12px;
+    font-weight: 500;
+    font-size: 14pt;
 }
-.paid-row td { color: #16a34a; font-weight: 600; }
+.paid-row td { color: #16a34a; font-weight: 500; font-size: 9.5pt; }
 .clearfix::after { content: ""; display: table; clear: both; }
 
 /* ── Notes + Terms ──────────────────────────────────── */
@@ -289,9 +310,10 @@ body {
     background: #f9fafb;
     border-radius: 5px;
     padding: 10px 12px;
-    font-size: 10px;
+    font-size: 9.5pt;
+    font-weight: 400;
     color: #4b5563;
-    line-height: 1.8;
+    line-height: 1.5;
 }
 
 /* ── Footer ─────────────────────────────────────────── */
@@ -300,8 +322,10 @@ body {
     padding-top: 12px;
     border-top: 1px solid #e5e7eb;
     text-align: center;
-    font-size: 9px;
+    font-size: 7.5pt;
+    font-weight: 400;
     color: #9ca3af;
+    line-height: 1.5;
 }
 
 </style>
@@ -352,7 +376,7 @@ body {
             <td>
                 <span class="meta-label">Amount Due</span>
                 <span class="meta-value accent">
-                    <?= formatCurrency((float)$inv['balance_due']) ?>
+                    <?= formatCurrency((float)$inv['balance_due'], $inv['currency']) ?>
                 </span>
             </td>
             <td>
@@ -431,13 +455,13 @@ body {
             </td>
             <td style="color:#6b7280;"><?= e($item['unit'] ?? 'pcs') ?></td>
             <td><?= number_format((float)($item['quantity'] ?? 0), 2) ?></td>
-            <td class="text-right"><?= formatCurrency((float)($item['unit_price'] ?? 0)) ?></td>
+            <td class="text-right"><?= formatCurrency((float)($item['unit_price'] ?? 0), $inv['currency']) ?></td>
             <td class="text-right" style="color:#dc2626;">
                 <?php $itemDiscount = (float)($item['discount'] ?? 0); ?>
-                <?= $itemDiscount > 0 ? '-' . formatCurrency($itemDiscount) : '—' ?>
+                <?= $itemDiscount > 0 ? '-' . formatCurrency($itemDiscount, $inv['currency']) : '—' ?>
             </td>
             <td class="text-right" style="font-weight:600;">
-                <?= formatCurrency((float)($item['total'] ?? 0)) ?>
+                <?= formatCurrency((float)($item['total'] ?? 0), $inv['currency']) ?>
             </td>
         </tr>
         <?php endforeach; ?>
@@ -449,21 +473,21 @@ body {
         <table class="totals-table">
             <tr>
                 <td class="t-label">Subtotal</td>
-                <td class="t-amount"><?= formatCurrency((float)$inv['subtotal']) ?></td>
+                <td class="t-amount"><?= formatCurrency((float)$inv['subtotal'], $inv['currency']) ?></td>
             </tr>
             <tr>
                 <td class="t-label">Tax (<?= e(getSetting('default_tax_rate','10')) ?>%)</td>
-                <td class="t-amount"><?= formatCurrency((float)$inv['tax_amount']) ?></td>
+                <td class="t-amount"><?= formatCurrency((float)$inv['tax_amount'], $inv['currency']) ?></td>
             </tr>
             <?php if ((float)($inv['discount'] ?? 0) > 0): ?>
             <tr>
                 <td class="t-label">Discount</td>
-                <td class="t-discount">-<?= formatCurrency((float)$inv['discount']) ?></td>
+                <td class="t-discount">-<?= formatCurrency((float)$inv['discount'], $inv['currency']) ?></td>
             </tr>
             <?php endif; ?>
             <tr class="grand-row">
                 <td class="t-label">Total</td>
-                <td class="t-amount"><?= formatCurrency((float)$inv['total']) ?></td>
+                <td class="t-amount"><?= formatCurrency((float)$inv['total'], $inv['currency']) ?></td>
             </tr>
             <?php
             $amountPaid = (float)$inv['total'] - (float)$inv['balance_due'];
@@ -471,11 +495,11 @@ body {
             ?>
             <tr class="paid-row">
                 <td class="t-label" style="color:#16a34a;">Amount Paid</td>
-                <td class="t-amount" style="color:#16a34a;"><?= formatCurrency($amountPaid) ?></td>
+                <td class="t-amount" style="color:#16a34a;"><?= formatCurrency($amountPaid, $inv['currency']) ?></td>
             </tr>
             <tr class="balance-row">
                 <td class="t-label">Balance Due</td>
-                <td class="t-amount"><?= formatCurrency((float)$inv['balance_due']) ?></td>
+                <td class="t-amount"><?= formatCurrency((float)$inv['balance_due'], $inv['currency']) ?></td>
             </tr>
             <?php endif; ?>
         </table>

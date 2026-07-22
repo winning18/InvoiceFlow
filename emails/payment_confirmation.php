@@ -64,15 +64,9 @@ function sendPaymentConfirmation(int $invoiceId, float $amount, string $method, 
     // Build updated PDF (reusing pdf_template.php logic)
     try {
         $isOverdue = ($inv['status'] !== 'paid' && $inv['due_date'] < date('Y-m-d'));
-        $statusColors = [
-            'draft'     => ['bg' => '#f1f5f9', 'text' => '#475569'],
-            'sent'      => ['bg' => '#eff6ff', 'text' => '#1d4ed8'],
-            'paid'      => ['bg' => '#f0fdf4', 'text' => '#15803d'],
-            'partial'   => ['bg' => '#ecfeff', 'text' => '#0e7490'],
-            'overdue'   => ['bg' => '#fef2f2', 'text' => '#b91c1c'],
-            'cancelled' => ['bg' => '#f9fafb', 'text' => '#6b7280'],
-        ];
-        $sc = $statusColors[$inv['status']] ?? $statusColors['draft'];
+        // See includes/functions.php's getStatusColor() for the single
+        // source of truth shared across web + PDF, account + guest.
+        $sc = getStatusColor($inv['status']);
 
         $custAddrLines = array_filter([
             $inv['customer_address'] ?? '',
@@ -131,14 +125,14 @@ function sendPaymentConfirmation(int $invoiceId, float $amount, string $method, 
     $messageLines[] = "";
     $messageLines[] = "Payment details:";
     $messageLines[] = "- Invoice: #{$invoiceNumber}";
-    $messageLines[] = "- Amount paid: " . formatCurrency($amount);
+    $messageLines[] = "- Amount paid: " . formatCurrency($amount, $inv['currency']);
     $messageLines[] = "- Payment date: " . date('M d, Y', strtotime($paymentDate));
     $messageLines[] = "- Payment method: {$methodLabel}";
     $messageLines[] = "";
     if ($isFull) {
         $messageLines[] = "Your invoice is now paid in full and there is no outstanding balance.";
     } else {
-        $messageLines[] = "Your updated outstanding balance is " . formatCurrency($balanceDue) . ".";
+        $messageLines[] = "Your updated outstanding balance is " . formatCurrency($balanceDue, $inv['currency']) . ".";
     }
     $messageLines[] = "";
     $messageLines[] = "We have attached an updated copy of your invoice for your records.";

@@ -20,11 +20,20 @@ if (!isset($pageTitle)) $pageTitle = APP_NAME;
     </div>
 
     <!-- Quick Actions -->
+    <?php if (!empty($subscriptionExpired)): ?>
+    <a href="<?= APP_URL ?>/settings/index.php"
+       class="btn btn-sm btn-outline-danger rounded-3 d-none d-md-inline-flex align-items-center gap-1"
+       title="Your subscription has expired — renew to create new invoices">
+        <i class="bi bi-exclamation-triangle"></i>
+        <span>Renew to Create</span>
+    </a>
+    <?php else: ?>
     <a href="<?= APP_URL ?>/invoices/create.php"
        class="btn btn-sm btn-primary rounded-3 d-none d-md-inline-flex align-items-center gap-1">
         <i class="bi bi-plus-lg"></i>
         <span>New Invoice</span>
     </a>
+    <?php endif; ?>
 
     <!-- Dark mode toggle -->
     <button class="btn btn-sm btn-light rounded-3 border"
@@ -38,9 +47,11 @@ if (!isset($pageTitle)) $pageTitle = APP_NAME;
                 data-bs-toggle="dropdown" aria-expanded="false">
             <i class="bi bi-bell-fill"></i>
             <?php
-            $overdueCount = (int) Database::getInstance()
-                ->query("SELECT COUNT(*) FROM invoices WHERE status = 'overdue'")
-                ->fetchColumn();
+            $overdueStmt = Database::getInstance()->prepare(
+                "SELECT COUNT(*) FROM invoices WHERE account_id = :aid AND status = 'overdue'"
+            );
+            $overdueStmt->execute([':aid' => (int) $_SESSION['account_id']]);
+            $overdueCount = (int) $overdueStmt->fetchColumn();
             if ($overdueCount > 0):
             ?>
             <span class="position-absolute top-0 start-100 translate-middle
@@ -170,10 +181,10 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    /*// Dark Mode
+    // Dark Mode
     const darkBtn  = document.getElementById('darkModeToggle');
     const darkIcon = document.getElementById('darkModeIcon');
-    const html     = document.documentElement;*/
+    const html     = document.documentElement;
 
     function getTheme() {
         const attr = html.getAttribute('data-bs-theme');

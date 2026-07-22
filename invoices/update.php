@@ -22,18 +22,21 @@ if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
     exit;
 }
 
+$accountId     = (int)   ($_SESSION['account_id'] ?? 0);
 $invoiceId     = (int)   ($_POST['invoice_id']    ?? 0);
 $customerId    = (int)   ($_POST['customer_id']   ?? 0);
-$invoiceNumber = trim(   $_POST['invoice_number'] ?? '');
+$invoiceNumber = capLen(trim($_POST['invoice_number'] ?? ''), 50);
 $issueDate     = trim(   $_POST['issue_date']     ?? '');
 $dueDate       = trim(   $_POST['due_date']       ?? '');
 $status        = trim(   $_POST['status']         ?? 'draft');
+$validStatuses = ['draft','sent','paid','partial','overdue','cancelled'];
+if (!in_array($status, $validStatuses, true)) $status = 'draft';
 $notes         = trim(   $_POST['notes']          ?? '');
 $terms         = trim(   $_POST['terms']          ?? '');
-$subtotal      = (float) ($_POST['subtotal']      ?? 0);
-$taxAmount     = (float) ($_POST['tax_amount']    ?? 0);
-$discountCalc  = (float) ($_POST['discount_calc'] ?? 0);
-$total         = (float) ($_POST['total']         ?? 0);
+$subtotal      = max(0, (float) ($_POST['subtotal']      ?? 0));
+$taxAmount     = max(0, (float) ($_POST['tax_amount']     ?? 0));
+$discountCalc  = max(0, (float) ($_POST['discount_calc']  ?? 0));
+$total         = max(0, (float) ($_POST['total']          ?? 0));
 $items         = $_POST['items'] ?? [];
 
 if ($invoiceId <= 0 || $customerId <= 0 || $invoiceNumber === '' || empty($items)) {
@@ -42,15 +45,20 @@ if ($invoiceId <= 0 || $customerId <= 0 || $invoiceNumber === '' || empty($items
 }
 
 // ── Validate + clean line items ───────────────────────────────
+$ownProductIds = Database::getInstance()
+    ->prepare("SELECT id FROM products WHERE account_id = :aid");
+$ownProductIds->execute([':aid' => $accountId]);
+$ownProductIds = $ownProductIds->fetchAll(PDO::FETCH_COLUMN);
+
 $cleanItems = [];
 foreach ($items as $item) {
     $productId   = (int)   ($item['product_id'] ?? 0);
     $description = trim(   $item['description'] ?? '');
-    $unitPrice   = (float) ($item['unit_price'] ?? 0);
+    $unitPrice   = max(0, (float) ($item['unit_price'] ?? 0));
     $quantity    = (float) ($item['quantity']   ?? 0);
     $taxRate     = (float) ($item['tax_rate']   ?? 0);
-    $amount      = (float) ($item['amount']     ?? 0);
-    if ($productId <= 0 || $quantity <= 0) continue;
+    $amount      = max(0, (float) ($item['amount'] ?? 0));
+    if ($productId <= 0 || $quantity <= 0 || !in_array($productId, $ownProductIds, true)) continue;
 $cleanItems[] = compact('productId','description','unitPrice','quantity','amount');}
 
 if (empty($cleanItems)) {
@@ -62,8 +70,8 @@ $db = Database::getInstance();
 
 try {
     // Check invoice exists + not paid/cancelled
-    $invCheck = $db->prepare("SELECT id, status FROM invoices WHERE id = :id");
-    $invCheck->execute([':id' => $invoiceId]);
+    $invCheck = $db->prepare("SELECT id, status FROM invoices WHERE id = :id AND account_id = :aid");
+    $invCheck->execute([':id' => $invoiceId, ':aid' => $accountId]);
     $row = $invCheck->fetch();
 
     if (!$row) {
@@ -76,9 +84,17 @@ try {
         exit;
     }
 
-    // Check invoice number uniqueness (exclude self)
-    $numCheck = $db->prepare("SELECT id FROM invoices WHERE invoice_number = :num AND id != :id");
-    $numCheck->execute([':num' => $invoiceNumber, ':id' => $invoiceId]);
+    // Check customer belongs to this account
+    $custCheck = $db->prepare("SELECT id FROM customers WHERE id = :id AND account_id = :aid");
+    $custCheck->execute([':id' => $customerId, ':aid' => $accountId]);
+    if (!$custCheck->fetch()) {
+        echo json_encode(['success' => false, 'message' => 'Customer not found.']);
+        exit;
+    }
+
+    // Check invoice number uniqueness within this account (exclude self)
+    $numCheck = $db->prepare("SELECT id FROM invoices WHERE account_id = :aid AND invoice_number = :num AND id != :id");
+    $numCheck->execute([':aid' => $accountId, ':num' => $invoiceNumber, ':id' => $invoiceId]);
     if ($numCheck->fetch()) {
         echo json_encode(['success' => false, 'message' => "Invoice number '{$invoiceNumber}' already exists."]);
         exit;
@@ -101,7 +117,7 @@ try {
             balance_due      = :balance_due,
             notes            = :notes,
             terms            = :terms
-        WHERE id = :id
+        WHERE id = :id AND account_id = :aid
     ")->execute([
         ':customer_id'     => $customerId,
         ':invoice_number'  => $invoiceNumber,
@@ -116,6 +132,7 @@ try {
         ':notes'           => $notes ?: null,
         ':terms'           => $terms ?: null,
         ':id'              => $invoiceId,
+        ':aid'             => $accountId,
     ]);
 
     // ── Delete old items + re-insert ──────────────────────────

@@ -23,15 +23,12 @@ $biz_email = '';
 if ($token) {
     try {
         $db   = Database::getInstance();
-        $stmt = $db->prepare("
-            SELECT s.email AS biz_email
-            FROM invoices i
-            LEFT JOIN settings s ON 1=1
-            WHERE i.payment_token = ? LIMIT 1
-        ");
+        $stmt = $db->prepare("SELECT account_id FROM invoices WHERE payment_token = ? LIMIT 1");
         $stmt->execute([$token]);
         $row = $stmt->fetch();
-        $biz_email = $row['biz_email'] ?? '';
+        if ($row) {
+            $biz_email = getSetting('business_email', '', (int) $row['account_id']);
+        }
     } catch (Exception $e) {
         // Silently fail — don't break the page
     }

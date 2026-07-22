@@ -8,6 +8,7 @@ requireLogin();
 
 $pageTitle = 'Invoices';
 $db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 // ── Filters ───────────────────────────────────────────────────
 $search     = trim($_GET['search']      ?? '');
@@ -20,8 +21,8 @@ $limit      = ROWS_PER_PAGE;
 $offset     = ($page - 1) * $limit;
 
 // Build WHERE
-$where  = "WHERE 1=1";
-$params = [];
+$where  = "WHERE i.account_id = :account_id";
+$params = [':account_id' => $accountId];
 
 if ($search !== '') {
     $where .= " AND (i.invoice_number LIKE :s1
@@ -47,8 +48,8 @@ if ($dateTo !== '') {
     $params[':date_to'] = $dateTo;
 }
 
-// KPI totals (unfiltered)
-$kpi = $db->query("
+// KPI totals (unfiltered, this account only)
+$kpiStmt = $db->prepare("
     SELECT
         COUNT(*)                              AS total,
         SUM(status = 'paid')                  AS paid,
@@ -60,7 +61,10 @@ $kpi = $db->query("
             THEN total ELSE 0 END),0)         AS paid_value,
         COALESCE(SUM(balance_due),0)          AS outstanding
     FROM invoices
-")->fetch();
+    WHERE account_id = :aid
+");
+$kpiStmt->execute([':aid' => $accountId]);
+$kpi = $kpiStmt->fetch();
 
 // Count
 $countStmt = $db->prepare(
@@ -151,10 +155,17 @@ require_once __DIR__ . '/../includes/header.php';
             invoice<?= $totalRows !== 1 ? 's' : '' ?> found
         </p>
     </div>
+    <?php if (!empty($subscriptionExpired)): ?>
+    <a href="<?= APP_URL ?>/settings/index.php" class="btn btn-outline-danger rounded-3"
+       title="Your subscription has expired — renew to create new invoices">
+        <i class="bi bi-exclamation-triangle me-1"></i> Renew to Create
+    </a>
+    <?php else: ?>
     <a href="<?= APP_URL ?>/invoices/create.php"
        class="btn btn-primary rounded-3">
         <i class="bi bi-plus-lg me-1"></i> New Invoice
     </a>
+    <?php endif; ?>
 </div>
 
 <!-- ── FILTERS ───────────────────────────────────────────── -->
@@ -219,9 +230,9 @@ require_once __DIR__ . '/../includes/header.php';
     $tabCounts = [];
     foreach ($statuses as $s) {
         $r = $db->prepare(
-            "SELECT COUNT(*) FROM invoices WHERE status = :s"
+            "SELECT COUNT(*) FROM invoices WHERE account_id = :aid AND status = :s"
         );
-        $r->execute([':s' => $s]);
+        $r->execute([':aid' => $accountId, ':s' => $s]);
         $tabCounts[$s] = (int) $r->fetchColumn();
     }
     $tabColors = [
@@ -441,7 +452,7 @@ function deleteInvoice(id, number) {
             } else {
                 Swal.fire({icon:'error', title:'Error',
                     text: res.message,
-                    confirmButtonColor:'#667eea'});
+                    confirmButtonColor:'#3730A3'});
             }
         });
     });

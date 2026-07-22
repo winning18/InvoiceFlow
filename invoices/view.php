@@ -12,7 +12,8 @@ if ($invoiceId <= 0) {
     redirect('/invoices/index.php');
 }
 
-$db = Database::getInstance();
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 // ── Fetch Invoice ─────────────────────────────────────────────
 $stmt = $db->prepare("
@@ -28,9 +29,9 @@ $stmt = $db->prepare("
            c.country   AS customer_country
       FROM invoices i
       JOIN customers c ON c.id = i.customer_id
-     WHERE i.id = :id
+     WHERE i.id = :id AND i.account_id = :aid
 ");
-$stmt->execute([':id' => $invoiceId]);
+$stmt->execute([':id' => $invoiceId, ':aid' => $accountId]);
 $inv = $stmt->fetch();
 
 if (!$inv) {
@@ -53,17 +54,9 @@ $lineItems = $items->fetchAll();
 
 $pageTitle = 'Invoice ' . $inv['invoice_number'];
 
-// Status color map
-$statusColors = [
-    'draft'     => ['bg' => '#f1f5f9', 'text' => '#475569'],
-    'sent'      => ['bg' => '#eff6ff', 'text' => '#1d4ed8'],
-    'paid'      => ['bg' => '#f0fdf4', 'text' => '#15803d'],
-    'partial'   => ['bg' => '#ecfeff', 'text' => '#0e7490'],
-    'overdue'   => ['bg' => '#fef2f2', 'text' => '#b91c1c'],
-    'cancelled' => ['bg' => '#f9fafb', 'text' => '#6b7280'],
-    'voided'    => ['bg' => '#fdf4ff', 'text' => '#7c3aed'],
-];
-$sc = $statusColors[$inv['status']] ?? $statusColors['draft'];
+// Status color map — see includes/functions.php's getStatusColor() for the
+// single source of truth shared across web + PDF, account + guest.
+$sc = getStatusColor($inv['status']);
 
 // Allowed next statuses
 $nextStatuses = [
@@ -88,40 +81,48 @@ require_once __DIR__ . '/../includes/header.php';
     max-width: 860px;
     margin: 0 auto;
 }
+/* Type scale (web column) — role: size/weight
+   title 24px/500 · total 20px/500 · heading 16px/500
+   body 14px/400 · label 12px/400 · fine print 11px/400
+   Mirrored in guest/view.php and, in pt, in the PDF templates. */
 .inv-header-brand {
-    font-size: 1.6rem;
-    font-weight: 800;
-    background: linear-gradient(135deg,#667eea,#764ba2);
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 1.3;
+    background: linear-gradient(135deg,#3730A3,#4338CA);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
 }
-.inv-number { font-size: 1rem; color: #64748b; }
+.inv-number { font-size: 12px; font-weight: 400; color: #64748b; font-variant-numeric: tabular-nums; }
 .inv-status-badge {
     display: inline-block;
     padding: .35rem 1rem;
     border-radius: 2rem;
-    font-size: .78rem;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 500;
     text-transform: uppercase;
     letter-spacing: .06em;
 }
 .inv-section-label {
-    font-size: .65rem;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 400;
     text-transform: uppercase;
     letter-spacing: .1em;
     color: #94a3b8;
     margin-bottom: .4rem;
 }
 .inv-address {
-    font-size: .875rem;
+    font-size: 14px;
+    font-weight: 400;
     color: #374151;
-    line-height: 1.7;
+    line-height: 1.5;
 }
+.inv-table { font-variant-numeric: tabular-nums; }
 .inv-table thead th {
-    font-size: .7rem;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.3;
     text-transform: uppercase;
     letter-spacing: .07em;
     color: #94a3b8;
@@ -130,19 +131,24 @@ require_once __DIR__ . '/../includes/header.php';
 }
 .inv-table tbody td {
     padding: .75rem;
-    font-size: .875rem;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.3;
     border-color: #f8fafc;
     vertical-align: middle;
 }
 .inv-table tbody tr:last-child td { border-bottom: none; }
 .inv-totals-row td {
     padding: .35rem .75rem;
-    font-size: .875rem;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
 }
 .inv-total-final {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: #667eea;
+    font-size: 20px;
+    font-weight: 500;
+    color: #3730A3;
     border-top: 2px solid #e2e8f0 !important;
 }
 .inv-divider {
@@ -150,10 +156,12 @@ require_once __DIR__ . '/../includes/header.php';
     margin: 2rem 0;
 }
 .inv-footer {
-    font-size: .78rem;
+    font-size: 11px;
+    font-weight: 400;
     color: #94a3b8;
     text-align: center;
     margin-top: 2rem;
+    line-height: 1.5;
 }
 @media print {
     .no-print { display: none !important; }
@@ -242,9 +250,14 @@ require_once __DIR__ . '/../includes/header.php';
   <div class="invoice-paper">
 
     <div class="row align-items-start mb-4">
-        <div class="col">
-            <div class="inv-header-brand"><?= e(getSetting('business_name', APP_NAME)) ?></div>
-            <div class="inv-number mt-1">Invoice #<?= e($inv['invoice_number']) ?></div>
+        <div class="col d-flex align-items-center gap-3">
+            <?php if (getSetting('business_logo')): ?>
+            <img src="<?= e(APP_URL . '/' . getSetting('business_logo')) ?>" alt="Logo" style="height:48px;max-width:140px;object-fit:contain;">
+            <?php endif; ?>
+            <div>
+                <div class="inv-header-brand"><?= e(getSetting('business_name', APP_NAME)) ?></div>
+                <div class="inv-number mt-1">Invoice #<?= e($inv['invoice_number']) ?></div>
+            </div>
         </div>
         <div class="col-auto text-end">
             <span class="inv-status-badge status-badge-display"
@@ -345,12 +358,12 @@ require_once __DIR__ . '/../includes/header.php';
                     </td>
                     <td class="text-muted small"><?= e($item['unit'] ?? 'pcs') ?></td>
                     <td><?= number_format((float)$item['quantity'], 2) ?></td>
-                    <td><?= formatCurrency((float)$item['unit_price']) ?></td>
+                    <td><?= formatCurrency((float)$item['unit_price'], $inv['currency']) ?></td>
                     <td class="text-muted">
                         <?php $d = (float)($item['discount'] ?? 0); ?>
-                        <?= $d > 0 ? '-' . formatCurrency($d) : '—' ?>
+                        <?= $d > 0 ? '-' . formatCurrency($d, $inv['currency']) : '—' ?>
                     </td>
-                    <td class="text-end fw-semibold"><?= formatCurrency((float)$item['total']) ?></td>
+                    <td class="text-end fw-semibold"><?= formatCurrency((float)$item['total'], $inv['currency']) ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
@@ -363,32 +376,32 @@ require_once __DIR__ . '/../includes/header.php';
                 <tbody>
                     <tr class="inv-totals-row">
                         <td class="text-muted">Subtotal</td>
-                        <td class="text-end"><?= formatCurrency((float)$inv['subtotal']) ?></td>
+                        <td class="text-end"><?= formatCurrency((float)$inv['subtotal'], $inv['currency']) ?></td>
                     </tr>
                     <tr class="inv-totals-row">
                         <td class="text-muted">Tax</td>
-                        <td class="text-end"><?= formatCurrency((float)$inv['tax_amount']) ?></td>
+                        <td class="text-end"><?= formatCurrency((float)$inv['tax_amount'], $inv['currency']) ?></td>
                     </tr>
                     <?php if ((float)$inv['discount'] > 0): ?>
                     <tr class="inv-totals-row text-danger">
                         <td>Discount</td>
-                        <td class="text-end">-<?= formatCurrency((float)$inv['discount']) ?></td>
+                        <td class="text-end">-<?= formatCurrency((float)$inv['discount'], $inv['currency']) ?></td>
                     </tr>
                     <?php endif; ?>
                     <tr class="inv-totals-row inv-total-final">
                         <td><strong>Total</strong></td>
-                        <td class="text-end"><?= formatCurrency((float)$inv['total']) ?></td>
+                        <td class="text-end"><?= formatCurrency((float)$inv['total'], $inv['currency']) ?></td>
                     </tr>
                     <?php if ((float)$inv['balance_due'] < (float)$inv['total']): ?>
                     <tr class="inv-totals-row text-success">
                         <td>Amount Paid</td>
                         <td class="text-end">
-                            <?= formatCurrency((float)$inv['total'] - (float)$inv['balance_due']) ?>
+                            <?= formatCurrency((float)$inv['total'] - (float)$inv['balance_due'], $inv['currency']) ?>
                         </td>
                     </tr>
                     <tr class="inv-totals-row fw-bold text-danger">
                         <td>Balance Due</td>
-                        <td class="text-end"><?= formatCurrency((float)$inv['balance_due']) ?></td>
+                        <td class="text-end"><?= formatCurrency((float)$inv['balance_due'], $inv['currency']) ?></td>
                     </tr>
                     <?php endif; ?>
 
@@ -440,7 +453,7 @@ require_once __DIR__ . '/../includes/header.php';
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 shadow-lg rounded-4">
       <div class="modal-header border-0 pb-0 pt-4 px-4">
-        <h5 class="modal-title fw-bold" id="emailModalLabel">
+        <h5 class="modal-title fw-bold" id="emailModalLabel" style="font-size:16px;font-weight:500;">
           <i class="bi bi-envelope me-2 text-success"></i>Email Invoice
         </h5>
         <button type="button" class="btn-close"
@@ -477,7 +490,7 @@ require_once __DIR__ . '/../includes/header.php';
                       rows="6"
                       required>Hi <?= e($inv['customer_name']) ?>,
 
-Please find attached your invoice #<?= e($inv['invoice_number']) ?> for <?= formatCurrency((float)$inv['total']) ?>, due on <?= formatDate($inv['due_date']) ?>.
+Please find attached your invoice #<?= e($inv['invoice_number']) ?> for <?= formatCurrency((float)$inv['total'], $inv['currency']) ?>, due on <?= formatDate($inv['due_date']) ?>.
 
 Please don't hesitate to reach out if you have any questions.
 
@@ -567,7 +580,7 @@ function changeStatus(id, status) {
     title: 'Change Status?',
     text: `Mark this invoice as ${status}?`,
     showCancelButton: true,
-    confirmButtonColor: '#667eea',
+    confirmButtonColor: '#3730A3',
     confirmButtonText: 'Yes, update it',
     reverseButtons: true,
   }).then(result => {
@@ -595,7 +608,7 @@ function changeStatus(id, status) {
           icon: 'error',
           title: 'Error',
           text: res.message,
-          confirmButtonColor: '#667eea',
+          confirmButtonColor: '#3730A3',
         });
       }
     });
@@ -623,15 +636,15 @@ document.getElementById('emailForm').addEventListener('submit', async function(e
         icon: 'success',
         title: 'Email Sent!',
         text: data.message,
-        confirmButtonColor: '#667eea',
+        confirmButtonColor: '#3730A3',
       });
 
       if (data.status && data.status !== '<?= $inv['status'] ?>') {
         const badge = document.querySelector('.status-badge-display');
         if (badge) {
           badge.textContent = data.status.toUpperCase();
-          badge.style.background = '#eff6ff';
-          badge.style.color = '#1d4ed8';
+          badge.style.background = '#FFFBEB'; // Pending — matches getStatusColor('sent')
+          badge.style.color = '#D97706';
         }
       }
     } else {
@@ -639,7 +652,7 @@ document.getElementById('emailForm').addEventListener('submit', async function(e
         icon: 'error',
         title: 'Send Failed',
         text: data.message,
-        confirmButtonColor: '#667eea',
+        confirmButtonColor: '#3730A3',
       });
     }
   } catch (err) {
@@ -647,7 +660,7 @@ document.getElementById('emailForm').addEventListener('submit', async function(e
       icon: 'error',
       title: 'Network Error',
       text: 'Could not reach the server. Please try again.',
-      confirmButtonColor: '#667eea',
+      confirmButtonColor: '#3730A3',
     });
   } finally {
     document.getElementById('sendBtnText').classList.remove('d-none');
@@ -731,7 +744,7 @@ shareBtn?.addEventListener('click', async () => {
         icon: 'error',
         title: 'Share not supported',
         text: 'Your browser does not support direct sharing.',
-        confirmButtonColor: '#667eea'
+        confirmButtonColor: '#3730A3'
       });
     }
   } else {
@@ -739,7 +752,7 @@ shareBtn?.addEventListener('click', async () => {
       icon: 'info',
       title: 'Share not supported',
       text: 'Please copy the address from your browser to share this invoice.',
-      confirmButtonColor: '#667eea'
+      confirmButtonColor: '#3730A3'
     });
   }
 });

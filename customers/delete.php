@@ -25,20 +25,21 @@ if ($customerId <= 0) {
     exit;
 }
 
-$db = Database::getInstance();
+$db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 try {
     // Check if customer has any invoices
     $inUse = $db->prepare(
-        "SELECT COUNT(*) FROM invoices WHERE customer_id = :id"
+        "SELECT COUNT(*) FROM invoices WHERE customer_id = :id AND account_id = :aid"
     );
-    $inUse->execute([':id' => $customerId]);
+    $inUse->execute([':id' => $customerId, ':aid' => $accountId]);
 
     if ((int) $inUse->fetchColumn() > 0) {
         // Soft delete — set inactive instead
         $db->prepare(
-            "UPDATE customers SET is_active = 0 WHERE id = :id"
-        )->execute([':id' => $customerId]);
+            "UPDATE customers SET is_active = 0 WHERE id = :id AND account_id = :aid"
+        )->execute([':id' => $customerId, ':aid' => $accountId]);
 
         echo json_encode([
             'success' => true,
@@ -49,9 +50,9 @@ try {
 
     // Safe to hard delete
     $customer = $db->prepare(
-        "SELECT name FROM customers WHERE id = :id"
+        "SELECT name FROM customers WHERE id = :id AND account_id = :aid"
     );
-    $customer->execute([':id' => $customerId]);
+    $customer->execute([':id' => $customerId, ':aid' => $accountId]);
     $row = $customer->fetch();
 
     if (!$row) {
@@ -60,8 +61,8 @@ try {
         exit;
     }
 
-    $db->prepare("DELETE FROM customers WHERE id = :id")
-       ->execute([':id' => $customerId]);
+    $db->prepare("DELETE FROM customers WHERE id = :id AND account_id = :aid")
+       ->execute([':id' => $customerId, ':aid' => $accountId]);
 
     echo json_encode([
         'success' => true,

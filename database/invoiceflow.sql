@@ -20,12 +20,54 @@ SET time_zone = '+00:00';
 --  DROP TABLES (clean reinstall safe)
 -- ============================================================
 DROP TABLE IF EXISTS email_logs;
+DROP TABLE IF EXISTS online_payments;
 DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS invoice_items;
 DROP TABLE IF EXISTS invoices;
 DROP TABLE IF EXISTS products;
 DROP TABLE IF EXISTS customers;
 DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS settings;
+DROP TABLE IF EXISTS accounts;
+DROP TABLE IF EXISTS guest_invoice_items;
+DROP TABLE IF EXISTS guest_invoices;
+DROP TABLE IF EXISTS guest_customers;
+DROP TABLE IF EXISTS guest_products;
+DROP TABLE IF EXISTS guest_sessions;
+
+-- ============================================================
+--  TABLE: accounts
+--  One row per subscribed business (tenant). All of a business's
+--  users/customers/products/invoices/payments/settings hang off
+--  its account_id — this is what makes the app multi-tenant.
+-- ============================================================
+CREATE TABLE accounts (
+    id                       INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    business_name            VARCHAR(150)  NOT NULL,
+    country_code             CHAR(2)           NULL DEFAULT NULL COMMENT 'ISO 3166-1 alpha-2, set at signup — feeds getCurrencyFromCountryCode()',
+    plan_slug                VARCHAR(50)       NULL DEFAULT NULL COMMENT 'e.g. single_6m, business_1y — null for legacy/manual accounts',
+    subscription_status      ENUM(
+                                 'active',
+                                 'trialing',
+                                 'past_due',
+                                 'cancelled',
+                                 'expired'
+                             )             NOT NULL DEFAULT 'active',
+    subscription_expires_at  DATE              NULL DEFAULT NULL,
+    reminder_7d_sent         TINYINT(1)    NOT NULL DEFAULT 0 COMMENT 'expiry reminder cron dedup flags',
+    reminder_3d_sent         TINYINT(1)    NOT NULL DEFAULT 0,
+    reminder_1d_sent         TINYINT(1)    NOT NULL DEFAULT 0,
+    created_at               TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at               TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
+                                                     ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id)
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Subscriber businesses (tenants)';
+
 
 -- ============================================================
 --  TABLE: users
@@ -33,6 +75,7 @@ DROP TABLE IF EXISTS users;
 -- ============================================================
 CREATE TABLE users (
     id           INT UNSIGNED     NOT NULL AUTO_INCREMENT,
+    account_id   INT UNSIGNED     NOT NULL DEFAULT 1      COMMENT 'tenant this user belongs to',
     name         VARCHAR(100)     NOT NULL,
     email        VARCHAR(150)     NOT NULL,
     password     VARCHAR(255)     NOT NULL               COMMENT 'bcrypt hashed password',
@@ -41,6 +84,8 @@ CREATE TABLE users (
                      'staff'
                  )                NOT NULL DEFAULT 'staff',
     avatar       VARCHAR(255)         NULL DEFAULT NULL  COMMENT 'relative path to uploaded avatar',
+    must_change_password TINYINT(1) NOT NULL DEFAULT 0   COMMENT 'forces password reset on next login',
+    newsletter_opt_in TINYINT(1)  NOT NULL DEFAULT 0     COMMENT 'opted into marketing newsletter at signup',
     is_active    TINYINT(1)       NOT NULL DEFAULT 1,
     last_login   TIMESTAMP            NULL DEFAULT NULL,
     created_at   TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -50,7 +95,13 @@ CREATE TABLE users (
     PRIMARY KEY  (id),
     UNIQUE  KEY  uq_users_email   (email),
     KEY          idx_users_role   (role),
-    KEY          idx_users_active (is_active)
+    KEY          idx_users_active (is_active),
+    KEY          idx_users_account (account_id),
+
+    CONSTRAINT fk_users_account
+        FOREIGN KEY (account_id) REFERENCES accounts (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
 
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
@@ -64,6 +115,7 @@ CREATE TABLE users (
 -- ============================================================
 CREATE TABLE customers (
     id           INT UNSIGNED     NOT NULL AUTO_INCREMENT,
+    account_id   INT UNSIGNED     NOT NULL DEFAULT 1      COMMENT 'tenant this customer belongs to',
     name         VARCHAR(150)     NOT NULL,
     email        VARCHAR(150)     NOT NULL,
     phone        VARCHAR(30)          NULL DEFAULT NULL,
@@ -80,10 +132,16 @@ CREATE TABLE customers (
                                               ON UPDATE CURRENT_TIMESTAMP,
 
     PRIMARY KEY  (id),
-    UNIQUE  KEY  uq_customers_email   (email),
+    UNIQUE  KEY  uq_customers_account_email (account_id, email),
     KEY          idx_customers_name   (name),
     KEY          idx_customers_active (is_active),
-    KEY          idx_customers_city   (city)
+    KEY          idx_customers_city   (city),
+    KEY          idx_customers_account (account_id),
+
+    CONSTRAINT fk_customers_account
+        FOREIGN KEY (account_id) REFERENCES accounts (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
 
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
@@ -97,9 +155,15 @@ CREATE TABLE customers (
 -- ============================================================
 CREATE TABLE products (
     id           INT UNSIGNED     NOT NULL AUTO_INCREMENT,
+    account_id   INT UNSIGNED     NOT NULL DEFAULT 1      COMMENT 'tenant this product belongs to',
     name         VARCHAR(150)     NOT NULL,
+    category     VARCHAR(100)         NULL DEFAULT NULL,
     description  TEXT                 NULL DEFAULT NULL,
     price        DECIMAL(10,2)    NOT NULL DEFAULT 0.00,
+    currency     CHAR(3)          NOT NULL DEFAULT 'USD'
+                                              COMMENT 'ISO 4217 code the price is quoted in',
+    stock_quantity INT UNSIGNED   NOT NULL DEFAULT 0,
+    product_image VARCHAR(255)        NULL DEFAULT NULL  COMMENT 'relative path under uploads/products/',
     unit         VARCHAR(50)      NOT NULL DEFAULT 'pcs'
                                               COMMENT 'e.g. pcs, hr, month, project',
     tax_rate     DECIMAL(5,2)     NOT NULL DEFAULT 10.00
@@ -112,7 +176,13 @@ CREATE TABLE products (
     PRIMARY KEY  (id),
     KEY          idx_products_name   (name),
     KEY          idx_products_active (is_active),
-    KEY          idx_products_price  (price)
+    KEY          idx_products_price  (price),
+    KEY          idx_products_account (account_id),
+
+    CONSTRAINT fk_products_account
+        FOREIGN KEY (account_id) REFERENCES accounts (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
 
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
@@ -126,6 +196,7 @@ CREATE TABLE products (
 -- ============================================================
 CREATE TABLE invoices (
     id              INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    account_id      INT UNSIGNED    NOT NULL DEFAULT 1        COMMENT 'tenant this invoice belongs to',
     invoice_number  VARCHAR(50)     NOT NULL                   COMMENT 'e.g. INV-202506-0001',
     customer_id     INT UNSIGNED    NOT NULL,
     user_id         INT UNSIGNED    NOT NULL                   COMMENT 'staff member who created it',
@@ -144,11 +215,17 @@ CREATE TABLE invoices (
                         'paid',
                         'partial',
                         'overdue',
-                        'cancelled'
+                        'cancelled',
+                        'voided'
                     )               NOT NULL DEFAULT 'draft',
+    void_reason     VARCHAR(255)        NULL DEFAULT NULL      COMMENT 'reason entered when status set to voided',
+    discount_amount DECIMAL(10,2)   NOT NULL DEFAULT 0.00      COMMENT 'invoice-level discount used by create/edit forms',
+    terms           TEXT                NULL DEFAULT NULL      COMMENT 'payment terms shown on invoice',
     currency        VARCHAR(3)      NOT NULL DEFAULT 'USD',
     notes           TEXT                NULL DEFAULT NULL      COMMENT 'visible on invoice',
     internal_notes  TEXT                NULL DEFAULT NULL      COMMENT 'staff only, not on invoice',
+    payment_token             VARCHAR(64) NULL DEFAULT NULL    COMMENT 'public token for the pay/ self-service payment link',
+    payment_token_created_at  TIMESTAMP   NULL DEFAULT NULL,
     sent_at         TIMESTAMP           NULL DEFAULT NULL      COMMENT 'when invoice was emailed',
     paid_at         TIMESTAMP           NULL DEFAULT NULL      COMMENT 'when fully paid',
     created_at      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -156,7 +233,8 @@ CREATE TABLE invoices (
                                                 ON UPDATE CURRENT_TIMESTAMP,
 
     PRIMARY KEY  (id),
-    UNIQUE  KEY  uq_invoice_number          (invoice_number),
+    UNIQUE  KEY  uq_invoice_account_number  (account_id, invoice_number),
+    UNIQUE  KEY  uq_invoice_payment_token   (payment_token),
     KEY          idx_invoices_customer       (customer_id),
     KEY          idx_invoices_user           (user_id),
     KEY          idx_invoices_status         (status),
@@ -164,6 +242,7 @@ CREATE TABLE invoices (
     KEY          idx_invoices_due_date       (due_date),
     KEY          idx_invoices_total          (total),
     KEY          idx_invoices_status_due     (status, due_date),
+    KEY          idx_invoices_account        (account_id),
 
     CONSTRAINT fk_invoices_customer
         FOREIGN KEY (customer_id) REFERENCES customers (id)
@@ -173,6 +252,11 @@ CREATE TABLE invoices (
     CONSTRAINT fk_invoices_user
         FOREIGN KEY (user_id) REFERENCES users (id)
         ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_invoices_account
+        FOREIGN KEY (account_id) REFERENCES accounts (id)
+        ON DELETE CASCADE
         ON UPDATE CASCADE
 
 ) ENGINE=InnoDB
@@ -224,6 +308,7 @@ CREATE TABLE invoice_items (
 -- ============================================================
 CREATE TABLE payments (
     id              INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    account_id      INT UNSIGNED    NOT NULL DEFAULT 1        COMMENT 'tenant this payment belongs to',
     invoice_id      INT UNSIGNED    NOT NULL,
     amount          DECIMAL(10,2)   NOT NULL DEFAULT 0.00,
     payment_date    DATE            NOT NULL,
@@ -248,6 +333,7 @@ CREATE TABLE payments (
     KEY          idx_payments_date    (payment_date),
     KEY          idx_payments_method  (method),
     KEY          idx_payments_user    (recorded_by),
+    KEY          idx_payments_account (account_id),
 
     CONSTRAINT fk_payments_invoice
         FOREIGN KEY (invoice_id) REFERENCES invoices (id)
@@ -257,6 +343,11 @@ CREATE TABLE payments (
     CONSTRAINT fk_payments_user
         FOREIGN KEY (recorded_by) REFERENCES users (id)
         ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_payments_account
+        FOREIGN KEY (account_id) REFERENCES accounts (id)
+        ON DELETE CASCADE
         ON UPDATE CASCADE
 
 ) ENGINE=InnoDB
@@ -271,8 +362,9 @@ CREATE TABLE payments (
 -- ============================================================
 CREATE TABLE email_logs (
     id              INT UNSIGNED    NOT NULL AUTO_INCREMENT,
-    invoice_id      INT UNSIGNED    NOT NULL,
-    sent_by         INT UNSIGNED    NOT NULL               COMMENT 'user who triggered the send',
+    invoice_id      INT UNSIGNED        NULL DEFAULT NULL  COMMENT 'null for emails not tied to an invoice, e.g. new-user welcome emails',
+    user_id         INT UNSIGNED    NOT NULL DEFAULT 0     COMMENT 'redundant alias of sent_by, written by cron/send_email',
+    sent_by         INT                 NULL DEFAULT NULL  COMMENT 'user who triggered the send',
     recipient_email VARCHAR(150)    NOT NULL,
     recipient_name  VARCHAR(150)        NULL DEFAULT NULL,
     subject         VARCHAR(255)    NOT NULL,
@@ -312,6 +404,343 @@ CREATE TABLE email_logs (
 
 
 -- ============================================================
+--  TABLE: online_payments
+--  Records every Paystack (or other gateway) transaction
+--  attempted against an invoice's public payment link
+-- ============================================================
+CREATE TABLE online_payments (
+    id           INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    invoice_id   INT UNSIGNED    NOT NULL,
+    gateway      VARCHAR(50)     NOT NULL DEFAULT 'paystack',
+    reference    VARCHAR(100)    NOT NULL                  COMMENT 'gateway transaction reference',
+    amount       DECIMAL(10,2)   NOT NULL DEFAULT 0.00,
+    currency     VARCHAR(3)      NOT NULL DEFAULT 'USD',
+    type         ENUM(
+                     'full',
+                     'partial'
+                 )               NOT NULL DEFAULT 'full',
+    status       ENUM(
+                     'pending',
+                     'success',
+                     'failed',
+                     'refunded'
+                 )               NOT NULL DEFAULT 'pending',
+    channel      VARCHAR(50)         NULL DEFAULT NULL     COMMENT 'card, mobile_money, bank, ussd, etc.',
+    payer_email  VARCHAR(150)        NULL DEFAULT NULL,
+    payer_name   VARCHAR(150)        NULL DEFAULT NULL,
+    paid_at      TIMESTAMP           NULL DEFAULT NULL,
+    meta         LONGTEXT            NULL DEFAULT NULL     COMMENT 'raw gateway payload (JSON)',
+    created_at   TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at   TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP
+                                             ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY  (id),
+    UNIQUE  KEY  uq_online_payments_reference (reference),
+    KEY          idx_online_payments_invoice   (invoice_id),
+    KEY          idx_online_payments_status    (status),
+
+    CONSTRAINT fk_online_payments_invoice
+        FOREIGN KEY (invoice_id) REFERENCES invoices (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Online (Paystack) payment transactions against invoices';
+
+
+-- ============================================================
+--  TABLE: settings
+--  Key-value store for business/app settings
+--  (see config/settings_helper.php — getSetting()/getAllSettings())
+-- ============================================================
+CREATE TABLE settings (
+    id         INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    account_id INT UNSIGNED  NOT NULL DEFAULT 1            COMMENT 'tenant these settings belong to',
+    `key`      VARCHAR(100)  NOT NULL,
+    `value`    TEXT              NULL DEFAULT NULL,
+    created_at TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
+                                          ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY  uq_settings_account_key (account_id, `key`),
+    KEY         idx_settings_account (account_id),
+
+    CONSTRAINT fk_settings_account
+        FOREIGN KEY (account_id) REFERENCES accounts (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Key-value business/application settings, per tenant';
+
+
+-- ============================================================
+--  TABLE: exchange_rates
+--  Cached FX rates, refreshed by cron/cron_fx_rates.php (see config/fx.php).
+--  rate = units of `currency` per 1 unit of config/fx.php's base_currency (USD).
+--  Not tenant-scoped — rates are global, not per-account.
+-- ============================================================
+CREATE TABLE exchange_rates (
+    currency   CHAR(3)        NOT NULL,
+    rate       DECIMAL(18,6)  NOT NULL,
+    updated_at TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP
+                                            ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (currency)
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Cached FX rates against config/fx.php base_currency';
+
+
+-- ============================================================
+--  TABLE: guest_sessions
+--  Ephemeral session for unauthenticated ("limited") users who
+--  have not subscribed. Rows + all children are purged 1 hour
+--  after creation by cron/cron_guest_cleanup.php.
+-- ============================================================
+CREATE TABLE guest_sessions (
+    id               INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    token            CHAR(64)        NOT NULL               COMMENT 'random token stored in the guest cookie',
+    business_name    VARCHAR(150)        NULL DEFAULT NULL,
+    business_email   VARCHAR(150)        NULL DEFAULT NULL,
+    business_phone   VARCHAR(30)         NULL DEFAULT NULL,
+    business_address TEXT                NULL DEFAULT NULL,
+    business_state   VARCHAR(100)        NULL DEFAULT NULL,
+    business_zip     VARCHAR(20)         NULL DEFAULT NULL,
+    business_country VARCHAR(100)        NULL DEFAULT NULL,
+    business_logo    VARCHAR(255)        NULL DEFAULT NULL  COMMENT 'relative path under uploads/guest_logos/, deleted with the session',
+    ip_address       VARCHAR(45)         NULL DEFAULT NULL,
+    created_at       TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at       TIMESTAMP           NULL DEFAULT NULL COMMENT 'NULL until the first invoice is saved — the 1-hour clock starts there, not at session creation',
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_guest_sessions_token   (token),
+    KEY        idx_guest_sessions_expires (expires_at)
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Ephemeral guest (no-login, no-subscription) sessions';
+
+
+-- ============================================================
+--  TABLE: guest_customers
+-- ============================================================
+CREATE TABLE guest_customers (
+    id               INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    guest_session_id INT UNSIGNED    NOT NULL,
+    name             VARCHAR(150)    NOT NULL,
+    email            VARCHAR(150)        NULL DEFAULT NULL,
+    phone            VARCHAR(30)         NULL DEFAULT NULL,
+    address          TEXT                NULL DEFAULT NULL,
+    state            VARCHAR(100)        NULL DEFAULT NULL,
+    zip              VARCHAR(20)         NULL DEFAULT NULL,
+    country          VARCHAR(100)        NULL DEFAULT NULL,
+    created_at       TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    KEY idx_guest_customers_session (guest_session_id),
+
+    CONSTRAINT fk_guest_customers_session
+        FOREIGN KEY (guest_session_id) REFERENCES guest_sessions (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Customers entered during a guest session';
+
+
+-- ============================================================
+--  TABLE: guest_products
+-- ============================================================
+CREATE TABLE guest_products (
+    id               INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    guest_session_id INT UNSIGNED    NOT NULL,
+    name             VARCHAR(150)    NOT NULL,
+    description      TEXT                NULL DEFAULT NULL,
+    price            DECIMAL(10,2)   NOT NULL DEFAULT 0.00,
+    unit             VARCHAR(50)     NOT NULL DEFAULT 'pcs',
+    tax_rate         DECIMAL(5,2)    NOT NULL DEFAULT 0.00,
+    created_at       TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    KEY idx_guest_products_session (guest_session_id),
+
+    CONSTRAINT fk_guest_products_session
+        FOREIGN KEY (guest_session_id) REFERENCES guest_sessions (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Products/services entered during a guest session';
+
+
+-- ============================================================
+--  TABLE: guest_invoices
+-- ============================================================
+CREATE TABLE guest_invoices (
+    id                INT UNSIGNED   NOT NULL AUTO_INCREMENT,
+    guest_session_id  INT UNSIGNED   NOT NULL,
+    guest_customer_id INT UNSIGNED   NOT NULL,
+    invoice_number    VARCHAR(50)    NOT NULL,
+    issue_date        DATE           NOT NULL,
+    due_date          DATE           NOT NULL,
+    currency          VARCHAR(3)     NOT NULL DEFAULT 'USD',
+    subtotal          DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
+    tax_rate          DECIMAL(5,2)   NOT NULL DEFAULT 0.00,
+    tax_amount        DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
+    discount          DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
+    total             DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
+    status            ENUM('draft','sent') NOT NULL DEFAULT 'draft',
+    notes             TEXT               NULL DEFAULT NULL,
+    created_at        TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_guest_invoice_number   (invoice_number),
+    KEY        idx_guest_invoices_session  (guest_session_id),
+    KEY        idx_guest_invoices_customer (guest_customer_id),
+
+    CONSTRAINT fk_guest_invoices_session
+        FOREIGN KEY (guest_session_id) REFERENCES guest_sessions (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_guest_invoices_customer
+        FOREIGN KEY (guest_customer_id) REFERENCES guest_customers (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Invoices created during a guest session (auto-purged on expiry)';
+
+
+-- ============================================================
+--  TABLE: guest_invoice_items
+-- ============================================================
+CREATE TABLE guest_invoice_items (
+    id               INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    guest_invoice_id INT UNSIGNED    NOT NULL,
+    guest_product_id INT UNSIGNED        NULL DEFAULT NULL,
+    description      VARCHAR(255)    NOT NULL,
+    quantity         DECIMAL(10,2)   NOT NULL DEFAULT 1.00,
+    unit_price       DECIMAL(10,2)   NOT NULL DEFAULT 0.00,
+    unit             VARCHAR(50)     NOT NULL DEFAULT 'pcs',
+    discount         DECIMAL(10,2)   NOT NULL DEFAULT 0.00,
+    total            DECIMAL(10,2)   NOT NULL DEFAULT 0.00,
+    sort_order       TINYINT UNSIGNED NOT NULL DEFAULT 0,
+
+    PRIMARY KEY (id),
+    KEY idx_guest_items_invoice (guest_invoice_id),
+
+    CONSTRAINT fk_guest_items_invoice
+        FOREIGN KEY (guest_invoice_id) REFERENCES guest_invoices (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_guest_items_product
+        FOREIGN KEY (guest_product_id) REFERENCES guest_products (id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Line items for guest invoices';
+
+
+-- ============================================================
+--  TABLE: password_resets
+--  Forgot-password tokens for authenticated users
+-- ============================================================
+CREATE TABLE password_resets (
+    id         INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    user_id    INT UNSIGNED    NOT NULL,
+    token_hash CHAR(64)        NOT NULL COMMENT 'sha256 hex of the raw token emailed to the user',
+    expires_at DATETIME        NOT NULL,
+    used_at    DATETIME            NULL DEFAULT NULL,
+    created_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    KEY idx_password_resets_token (token_hash),
+    KEY idx_password_resets_user  (user_id),
+
+    CONSTRAINT fk_password_resets_user
+        FOREIGN KEY (user_id) REFERENCES users (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Forgot-password reset tokens';
+
+
+-- ============================================================
+--  TABLE: categories
+--  Product/service categories, per account
+-- ============================================================
+CREATE TABLE categories (
+    id         INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    account_id INT UNSIGNED    NOT NULL,
+    name       VARCHAR(100)    NOT NULL,
+    created_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_categories_account_name (account_id, name),
+    KEY idx_categories_account (account_id),
+
+    CONSTRAINT fk_categories_account
+        FOREIGN KEY (account_id) REFERENCES accounts (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Product/service categories, per account';
+
+
+-- ============================================================
+--  TABLE: login_otps
+--  Login one-time-code verification (email 2FA)
+-- ============================================================
+CREATE TABLE login_otps (
+    id         INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    user_id    INT UNSIGNED    NOT NULL,
+    code_hash  CHAR(64)        NOT NULL COMMENT 'sha256 hex of the 6-digit code emailed to the user',
+    expires_at DATETIME        NOT NULL,
+    used_at    DATETIME            NULL DEFAULT NULL,
+    attempts   TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    created_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    KEY idx_login_otps_user (user_id),
+
+    CONSTRAINT fk_login_otps_user
+        FOREIGN KEY (user_id) REFERENCES users (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Login one-time-code verification (email 2FA)';
+
+
+-- ============================================================
 --  Re-enable foreign key checks
 -- ============================================================
 SET FOREIGN_KEY_CHECKS = 1;
@@ -320,6 +749,14 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- ============================================================
 --  SEED DATA
 -- ============================================================
+
+-- ── ACCOUNTS ─────────────────────────────────────────────────
+-- account_id = 1 is the original single-tenant business; every
+-- account_id column above defaults to 1, so all seed rows below
+-- automatically belong to it.
+INSERT INTO accounts (id, business_name, country_code, plan_slug, subscription_status) VALUES
+(1, 'InvoiceFlow Demo Business', 'US', NULL, 'active');
+
 
 -- ── USERS ────────────────────────────────────────────────────
 -- IMPORTANT: Password hash below is a placeholder.
@@ -511,3 +948,25 @@ INSERT INTO email_logs
 (10, 3, 'david@starkventures.com', 'David Okafor',   'Invoice INV-202505-0002 from InvoiceFlow', 'opened', '2026-05-10 09:30:00'),
 (11, 1, 'james@acmecorp.com',      'James Carter',   'Invoice INV-202506-0001 from InvoiceFlow', 'sent',   '2026-06-01 08:00:00'),
 (12, 2, 'sarah@globexind.com',     'Sarah Mitchell', 'Invoice INV-202506-0002 from InvoiceFlow', 'bounced','2026-06-02 09:00:00');
+
+
+-- ── SETTINGS ─────────────────────────────────────────────────
+-- Keys match what config/settings_helper.php, settings/index.php,
+-- and the pay/ self-service payment pages read via getSetting().
+INSERT INTO settings (`key`, `value`) VALUES
+('business_name',    'InvoiceFlow'),
+('business_email',   'admin@invoiceflow.com'),
+('business_phone',   ''),
+('business_address', ''),
+('business_city',    ''),
+('business_state',   ''),
+('business_zip',     ''),
+('business_country', ''),
+('business_website', ''),
+('business_logo',    ''),
+('invoice_prefix',   'INV'),
+('default_tax_rate', '10'),
+('default_due_days', '30'),
+('default_currency', 'USD'),
+('invoice_notes',    'Thank you for your business!'),
+('invoice_footer',   '');

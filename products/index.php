@@ -9,6 +9,7 @@ requireLogin();
 
 $pageTitle = 'Products';
 $db        = Database::getInstance();
+$accountId = (int) $_SESSION['account_id'];
 
 
 // ── Pagination + Search ───────────────────────────────────────
@@ -20,8 +21,8 @@ $offset      = ($page - 1) * $limit;
 
 
 // Build WHERE clause
-$where  = "WHERE 1=1";
-$params = [];
+$where  = "WHERE p.account_id = :account_id";
+$params = [':account_id' => $accountId];
 
 
 if ($search !== '') {
@@ -66,12 +67,13 @@ $stmt->execute();
 $products = $stmt->fetchAll();
 
 
-// Fetch distinct categories for filter dropdown
-$categories = $db->query(
-    "SELECT DISTINCT category FROM products
-     WHERE category IS NOT NULL AND category != ''
-     ORDER BY category ASC"
-)->fetchAll(PDO::FETCH_COLUMN);
+// Fetch managed categories for filter dropdown / product form
+$catStmt = $db->prepare(
+    "SELECT id, name FROM categories WHERE account_id = :account_id ORDER BY name ASC"
+);
+$catStmt->execute([':account_id' => $accountId]);
+$categoryRows = $catStmt->fetchAll();
+$categories   = array_column($categoryRows, 'name');
 
 
 require_once __DIR__ . '/../includes/header.php';
@@ -86,11 +88,17 @@ require_once __DIR__ . '/../includes/header.php';
             <?= number_format($totalRows) ?> product<?= $totalRows !== 1 ? 's' : '' ?> found
         </p>
     </div>
-    <button class="btn btn-primary rounded-3"
-            data-bs-toggle="modal" data-bs-target="#productModal"
-            onclick="openAddModal()">
-        <i class="bi bi-plus-lg me-1"></i> Add Product
-    </button>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary rounded-3"
+                data-bs-toggle="modal" data-bs-target="#categoriesModal">
+            <i class="bi bi-tags me-1"></i> Categories
+        </button>
+        <button class="btn btn-primary rounded-3"
+                data-bs-toggle="modal" data-bs-target="#productModal"
+                onclick="openAddModal()">
+            <i class="bi bi-plus-lg me-1"></i> Add Product
+        </button>
+    </div>
 </div>
 
 
@@ -111,7 +119,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
             </div>
             <div class="col-6 col-md-3 col-lg-3">
-                <select name="category" class="form-select">
+                <select name="category" id="categoryFilterSelect" class="form-select">
                     <option value="">All Categories</option>
                     <?php foreach ($categories as $cat): ?>
                         <option value="<?= e($cat) ?>"
@@ -213,7 +221,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php endif; ?>
                         </td>
                         <td class="fw-semibold">
-                            <?= formatCurrency((float)$p['price']) ?>
+                            <?= formatCurrency((float)$p['price'], $p['currency']) ?>
                         </td>
                         <td>
                             <span class="badge rounded-pill px-3
@@ -247,6 +255,7 @@ require_once __DIR__ . '/../includes/header.php';
                                         "category"       => $p["category"] ?? "",
                                         "description"    => $p["description"] ?? "",
                                         "price"          => $p["price"],
+                                        "currency"       => $p["currency"],
                                         "stock_quantity" => $p["stock_quantity"],
                                         "unit"           => $p["unit"],
                                         "tax_rate"       => $p["tax_rate"],
@@ -363,9 +372,9 @@ require_once __DIR__ . '/../includes/header.php';
                             <input type="text" id="p_category" name="category"
                                    class="form-control rounded-3"
                                    placeholder="e.g. Design, Marketing"
-                                   list="categoryList"
+                                   list="categoryList_datalist"
                                    maxlength="100">
-                            <datalist id="categoryList">
+                            <datalist id="categoryList_datalist">
                                 <?php foreach ($categories as $cat): ?>
                                     <option value="<?= e($cat) ?>">
                                 <?php endforeach; ?>
@@ -374,13 +383,19 @@ require_once __DIR__ . '/../includes/header.php';
 
 
                         <!-- Price -->
-                        <div class="col-6 col-md-4">
+                        <div class="col-12 col-md-8">
                             <label class="form-label fw-medium small"
                                    for="p_price">
                                 Price <span class="text-danger">*</span>
                             </label>
+                            <?php $defaultProductCurrency = getSetting('default_currency', 'USD'); ?>
                             <div class="input-group">
-                                <span class="input-group-text">$</span>
+                                <select id="p_currency" name="currency"
+                                        class="form-select" style="max-width:130px;flex:0 0 auto;">
+                                    <?php foreach (getCurrencyOptions() as $code => $label): ?>
+                                    <option value="<?= e($code) ?>" <?= $defaultProductCurrency === $code ? 'selected' : '' ?>><?= e($code) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
                                 <input type="number" id="p_price" name="price"
                                        class="form-control rounded-end-3"
                                        placeholder="0.00"
@@ -523,9 +538,46 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 
+<!-- ── Manage Categories Modal ───────────────────────────── -->
+<div class="modal fade" id="categoriesModal" tabindex="-1" aria-labelledby="categoriesModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 px-4 pt-4 pb-0">
+                <h5 class="modal-title fw-bold" id="categoriesModalLabel">Manage Categories</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body px-4 pt-3 pb-4">
+                <div class="input-group mb-3">
+                    <input type="text" id="newCategoryName" class="form-control rounded-start-3"
+                           placeholder="New category name" maxlength="100">
+                    <button class="btn btn-primary" type="button" onclick="addCategory()">
+                        <i class="bi bi-plus-lg me-1"></i> Add
+                    </button>
+                </div>
+                <ul class="list-group" id="categoryList">
+                    <?php foreach ($categoryRows as $cat): ?>
+                    <li class="list-group-item d-flex justify-content-between align-items-center" data-cat-id="<?= (int) $cat['id'] ?>">
+                        <span><?= e($cat['name']) ?></span>
+                        <button type="button" class="btn btn-sm btn-outline-danger border-0"
+                                onclick="deleteCategory(<?= (int) $cat['id'] ?>, this)" title="Delete category">
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                    </li>
+                    <?php endforeach; ?>
+                    <?php if (empty($categoryRows)): ?>
+                    <li class="list-group-item text-muted small" id="noCategoriesRow">No categories yet — add one above.</li>
+                    <?php endif; ?>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+
 <!-- ── JS ────────────────────────────────────────────────── -->
 <script>
 const APP_URL = '<?= APP_URL ?>';
+const CATEGORIES_CSRF = '<?= $_SESSION['csrf_token'] ?? csrfToken() ?>';
 
 
 /* ── Open Add Modal ─────────────────────────────────────── */
@@ -549,6 +601,7 @@ function openEditModal(p) {
     document.getElementById('p_category').value      = p.category;
     document.getElementById('p_desc').value          = p.description;
     document.getElementById('p_price').value         = p.price;
+    document.getElementById('p_currency').value      = p.currency;
     document.getElementById('p_stock').value         = p.stock_quantity;
     document.getElementById('p_tax').value           = p.tax_rate;
     document.getElementById('p_status').value        = p.is_active;
@@ -583,7 +636,7 @@ document.getElementById('p_image').addEventListener('change', function () {
         Swal.fire({
             icon: 'error', title: 'Invalid File',
             text: 'Only JPG, PNG or WebP images are allowed.',
-            confirmButtonColor: '#667eea'
+            confirmButtonColor: '#3730A3'
         });
         this.value = '';
         return;
@@ -592,7 +645,7 @@ document.getElementById('p_image').addEventListener('change', function () {
         Swal.fire({
             icon: 'error', title: 'File Too Large',
             text: 'Maximum image size is 2MB.',
-            confirmButtonColor: '#667eea'
+            confirmButtonColor: '#3730A3'
         });
         this.value = '';
         return;
@@ -680,7 +733,7 @@ function saveProduct() {
                 icon: 'error',
                 title: 'Error',
                 text:  res.message ?? 'Something went wrong.',
-                confirmButtonColor: '#667eea'
+                confirmButtonColor: '#3730A3'
             });
         }
     })
@@ -691,7 +744,7 @@ function saveProduct() {
             icon: 'error',
             title: 'Network Error',
             text: 'Could not reach the server. Please try again.',
-            confirmButtonColor: '#667eea'
+            confirmButtonColor: '#3730A3'
         });
     });
 }
@@ -743,10 +796,90 @@ function deleteProduct(id, name) {
                     icon:  'error',
                     title: 'Cannot Delete',
                     text:  res.message,
-                    confirmButtonColor: '#667eea'
+                    confirmButtonColor: '#3730A3'
                 });
             }
         });
+    });
+}
+
+
+/* ── Categories: add ────────────────────────────────────── */
+function addCategory() {
+    const input = document.getElementById('newCategoryName');
+    const name  = input.value.trim();
+    if (!name) return;
+
+    const fd = new FormData();
+    fd.append('csrf_token', CATEGORIES_CSRF);
+    fd.append('action', 'add');
+    fd.append('name', name);
+
+    fetch(APP_URL + '/products/categories.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.success) {
+                Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                return;
+            }
+            document.getElementById('noCategoriesRow')?.remove();
+
+            const li = document.createElement('li');
+            li.className = 'list-group-item d-flex justify-content-between align-items-center';
+            li.dataset.catId = res.id;
+            li.innerHTML = '<span></span><button type="button" class="btn btn-sm btn-outline-danger border-0" title="Delete category"><i class="bi bi-trash3"></i></button>';
+            li.querySelector('span').textContent = res.name;
+            li.querySelector('button').addEventListener('click', () => deleteCategory(res.id, li.querySelector('button')));
+            document.getElementById('categoryList').appendChild(li);
+
+            // Keep the Add Product modal's category datalist and the
+            // filter dropdown in sync without a full page reload.
+            const opt = document.createElement('option');
+            opt.value = res.name;
+            document.getElementById('categoryList_datalist')?.appendChild(opt.cloneNode(true));
+            document.getElementById('categoryFilterSelect')?.appendChild(opt);
+
+            input.value = '';
+        });
+}
+
+
+/* ── Categories: delete ─────────────────────────────────── */
+function deleteCategory(id, btn) {
+    Swal.fire({
+        icon: 'warning',
+        title: 'Delete this category?',
+        text: 'Products already using it keep their category label as free text.',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        confirmButtonText: 'Yes, delete',
+        reverseButtons: true,
+    }).then(r => {
+        if (!r.isConfirmed) return;
+
+        const fd = new FormData();
+        fd.append('csrf_token', CATEGORIES_CSRF);
+        fd.append('action', 'delete');
+        fd.append('id', id);
+
+        fetch(APP_URL + '/products/categories.php', { method: 'POST', body: fd })
+            .then(r => r.json())
+            .then(res => {
+                if (!res.success) {
+                    Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+                    return;
+                }
+                const li = btn.closest('li');
+                const name = li.querySelector('span').textContent;
+                li.remove();
+                document.querySelectorAll('#categoryList_datalist option, #categoryFilterSelect option').forEach(o => {
+                    if (o.value === name) o.remove();
+                });
+                if (!document.getElementById('categoryList').children.length) {
+                    document.getElementById('categoryList').innerHTML =
+                        '<li class="list-group-item text-muted small" id="noCategoriesRow">No categories yet — add one above.</li>';
+                }
+            });
     });
 }
 </script>

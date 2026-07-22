@@ -6,26 +6,36 @@
 require_once __DIR__ . '/../config/app.php';
 requireLogin();
 
+$accountId = (int) $_SESSION['account_id'];
+if (isSubscriptionExpired($accountId)) {
+    setFlash('danger', 'Your subscription has expired. Renew your plan in Settings to create new invoices.');
+    redirect('/invoices/index.php');
+}
+
 $pageTitle     = 'New Invoice';
 $db            = Database::getInstance();
-$invoiceNumber = generateInvoiceNumber();
+$invoiceNumber = generateInvoiceNumber($accountId);
 
 // ── Fetch customers ───────────────────────────────────────────
-$customers = $db->query("
+$custStmt = $db->prepare("
     SELECT id, name, company, email, address,
            city, state, zip, country
     FROM   customers
-    WHERE  is_active = 1
+    WHERE  account_id = :aid AND is_active = 1
     ORDER  BY name ASC
-")->fetchAll();
+");
+$custStmt->execute([':aid' => $accountId]);
+$customers = $custStmt->fetchAll();
 
 // ── Fetch products ────────────────────────────────────────────
-$products = $db->query("
+$prodStmt = $db->prepare("
     SELECT id, name, description, price, unit, tax_rate
     FROM   products
-    WHERE  is_active = 1
+    WHERE  account_id = :aid AND is_active = 1
     ORDER  BY name ASC
-")->fetchAll();
+");
+$prodStmt->execute([':aid' => $accountId]);
+$products = $prodStmt->fetchAll();
 
 $defaultTerms = "Payment is due within 30 days of invoice date.\n" .
                 "Late payments may incur a 1.5% monthly fee.";
@@ -55,17 +65,17 @@ require_once __DIR__ . '/../includes/header.php';
 }
 .totals-box .row { padding: .3rem 0; }
 .totals-box .grand-total {
-    font-size: 1.2rem; font-weight: 700; color: #667eea;
+    font-size: 1.2rem; font-weight: 700; color: #3730A3;
     border-top: 2px solid #e8eaf6;
     padding-top: .6rem; margin-top: .3rem;
 }
 .btn-add-row {
-    border: 2px dashed #c7d2fe; color: #667eea;
+    border: 2px dashed #c7d2fe; color: #3730A3;
     background: #f5f3ff; border-radius: .75rem;
     font-size: .85rem; transition: all .2s;
 }
 .btn-add-row:hover {
-    background: #ede9fe; border-color: #667eea; color: #4f46e5;
+    background: #ede9fe; border-color: #3730A3; color: #4f46e5;
 }
 .remove-row-btn {
     color: #ef4444; background: none; border: none;
@@ -82,8 +92,8 @@ require_once __DIR__ . '/../includes/header.php';
 /* ── Product search ─────────────────────────────────────── */
 .pdrop-item:hover { background: #f5f3ff; }
 .product-search-input:focus {
-    border-color: #667eea;
-    box-shadow: 0 0 0 3px rgba(102,126,234,.15);
+    border-color: #3730A3;
+    box-shadow: 0 0 0 3px rgba(55, 48, 163,.15);
 }
 </style>
 
@@ -149,8 +159,12 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="col-12 col-md-6">
                     <label class="form-label fw-medium small">Currency</label>
-                    <input type="text" class="form-control rounded-3"
-                           value="USD — US Dollar" disabled>
+                    <?php $invoiceCurrency = getSetting('default_currency', 'USD'); ?>
+                    <select name="currency" class="form-select rounded-3" onchange="recalcTotals()">
+                        <?php foreach (getCurrencyOptions() as $code => $label): ?>
+                        <option value="<?= e($code) ?>" <?= $invoiceCurrency === $code ? 'selected' : '' ?>><?= e($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
             </div>
         </div>
@@ -304,7 +318,13 @@ require_once __DIR__ . '/../includes/header.php';
 const APP_URL      = '<?= APP_URL ?>';
 const PRODUCTS     = <?= json_encode(array_column($products, null, 'id')) ?>;
 const PRODUCT_LIST = Object.values(PRODUCTS);
+const CURRENCY_SYMBOLS = <?= json_encode(getCurrencySymbolMap()) ?>;
 let rowIndex = 0;
+
+function currentCurrencySymbol() {
+  const code = document.querySelector('[name="currency"]')?.value || 'USD';
+  return CURRENCY_SYMBOLS[code] || (code + ' ');
+}
 
 /* ── Customer Preview ───────────────────────────────────── */
 document.getElementById('customer_id').addEventListener('change', function () {
@@ -444,7 +464,7 @@ function onProductSearch(input, idx) {
                 : ''}
             </div>
             <div style="text-align:right;white-space:nowrap;margin-left:12px;">
-              <div style="font-weight:600;color:#667eea;">$${parseFloat(p.price).toFixed(2)}</div>
+              <div style="font-weight:600;color:#3730A3;">$${parseFloat(p.price).toFixed(2)}</div>
               <div style="font-size:.72rem;color:#9ca3af;">${escHtml(p.unit || 'pcs')}</div>
             </div>
           </div>`).join('');
@@ -526,10 +546,11 @@ function recalcTotals() {
         : Math.min(discVal, subtotal + taxTotal);
     const grandTotal = subtotal + taxTotal - discCalc;
 
-    document.getElementById('display_subtotal').textContent = '$' + subtotal.toFixed(2);
-    document.getElementById('display_tax').textContent      = '$' + taxTotal.toFixed(2);
-    document.getElementById('display_discount').textContent = '-$' + discCalc.toFixed(2);
-    document.getElementById('display_total').textContent    = '$' + grandTotal.toFixed(2);
+    const sym = currentCurrencySymbol();
+    document.getElementById('display_subtotal').textContent = sym + subtotal.toFixed(2);
+    document.getElementById('display_tax').textContent      = sym + taxTotal.toFixed(2);
+    document.getElementById('display_discount').textContent = '-' + sym + discCalc.toFixed(2);
+    document.getElementById('display_total').textContent    = sym + grandTotal.toFixed(2);
     document.getElementById('h_subtotal').value      = subtotal.toFixed(2);
     document.getElementById('h_tax_amount').value    = taxTotal.toFixed(2);
     document.getElementById('h_discount_calc').value = discCalc.toFixed(2);
@@ -566,7 +587,7 @@ function validateInvoice() {
     if (rows.length === 0) {
         Swal.fire({ icon:'warning', title:'No Line Items',
             text:'Please add at least one product.',
-            confirmButtonColor:'#667eea' });
+            confirmButtonColor:'#3730A3' });
         return false;
     }
 
@@ -579,7 +600,7 @@ function validateInvoice() {
     if (emptyProduct) {
         Swal.fire({ icon:'warning', title:'Incomplete Items',
             text:'Please select a product for every line item.',
-            confirmButtonColor:'#667eea' });
+            confirmButtonColor:'#3730A3' });
         return false;
     }
     return true;
@@ -607,7 +628,7 @@ function saveInvoice(statusOverride) {
             Swal.fire({
                 icon:'success', title:'Invoice Created!',
                 text: res.message,
-                confirmButtonColor:'#667eea',
+                confirmButtonColor:'#3730A3',
                 confirmButtonText:'View Invoice',
             }).then(() => {
                 window.location.href = APP_URL + '/invoices/view.php?id=' + res.invoice_id;
@@ -615,7 +636,7 @@ function saveInvoice(statusOverride) {
         } else {
             Swal.fire({ icon:'error', title:'Save Failed',
                 text: res.message ?? 'Something went wrong.',
-                confirmButtonColor:'#667eea' });
+                confirmButtonColor:'#3730A3' });
         }
     })
     .catch(() => {
@@ -623,7 +644,7 @@ function saveInvoice(statusOverride) {
         btn.innerHTML = '<i class="bi bi-floppy me-1"></i> Save as Draft';
         Swal.fire({ icon:'error', title:'Network Error',
             text:'Could not reach the server.',
-            confirmButtonColor:'#667eea' });
+            confirmButtonColor:'#3730A3' });
     });
 }
 

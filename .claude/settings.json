@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(php -l pay/webhook.php)",
+      "Bash(php -l pay/verify.php)",
+      "Bash(php -l pay/success.php)",
+      "Bash(php -l pay/cancel.php)",
+      "Bash(php -l \"pay/index.php\")",
+      "Bash(xargs -0 -n1 php -l)",
+      "Read(//Applications/XAMPP/xamppfiles/bin/**)",
+      "Bash(/Applications/XAMPP/xamppfiles/bin/mysql -uroot -h127.0.0.1 -P3306 -e \"SELECT VERSION\\(\\); SHOW DATABASES LIKE 'invoiceflow_db';\")",
+      "Bash(grep -n 'discount_amount\\\\|void_reason\\\\|voided\\\\|:terms\\\\|$terms' invoices/save.php invoices/update.php invoices/update_status.php invoices/create.php invoices/edit.php invoices/view.php reports/data.php)",
+      "Bash(php -l users/actions.php)",
+      "Bash(/Applications/XAMPP/xamppfiles/bin/mysql -uroot -h127.0.0.1 -P3306 invoiceflow_db)",
+      "Bash(echo \"exit: $?\")"
+    ]
+  }
+}

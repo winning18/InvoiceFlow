@@ -4,6 +4,7 @@
  * File: InvoiceFlow/includes/header.php
  */
 if (!isset($pageTitle)) $pageTitle = APP_NAME;
+$subscriptionExpired = !empty($_SESSION['account_id']) && isSubscriptionExpired((int) $_SESSION['account_id']);
 ?>
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="light">
