@@ -26,10 +26,16 @@ $name          = capLen(trim($_POST['name']     ?? ''), 150);
 $category      = capLen(trim($_POST['category'] ?? ''), 100);
 $description   = trim($_POST['description']     ?? '');
 $price         = (float) ($_POST['price']       ?? 0);
+$currency      = strtoupper(trim($_POST['currency'] ?? ''));
 $stockQuantity = (int)   ($_POST['stock_quantity'] ?? 0);
 $unit          = capLen(trim($_POST['unit']     ?? 'pcs'), 50);
 $taxRate       = (float) ($_POST['tax_rate']    ?? 10.00);
 $isActive      = (int)   ($_POST['is_active']   ?? 1);
+
+$accountId = (int) ($_SESSION['account_id'] ?? 0);
+if (!preg_match('/^[A-Z]{3}$/', $currency)) {
+    $currency = getSetting('default_currency', 'USD', $accountId);
+}
 
 // ── Server-side validation ────────────────────────────────────
 if ($name === '') {
@@ -76,8 +82,7 @@ if (!empty($_FILES['product_image']['name'])) {
     }
 }
 
-$db        = Database::getInstance();
-$accountId = (int) $_SESSION['account_id'];
+$db = Database::getInstance();
 
 try {
     if ($productId > 0) {
@@ -112,6 +117,7 @@ try {
                 category       = :category,
                 description    = :description,
                 price          = :price,
+                currency       = :currency,
                 stock_quantity = :stock_quantity,
                 unit           = :unit,
                 tax_rate       = :tax_rate,
@@ -124,6 +130,7 @@ try {
             ':category'       => $category ?: null,
             ':description'    => $description ?: null,
             ':price'          => $price,
+            ':currency'       => $currency,
             ':stock_quantity' => $stockQuantity,
             ':unit'           => $unit,
             ':tax_rate'       => $taxRate,
@@ -142,11 +149,11 @@ try {
         // ── INSERT new product ────────────────────────────────
         $stmt = $db->prepare(
             "INSERT INTO products
-                (account_id, name, category, description, price,
+                (account_id, name, category, description, price, currency,
                  stock_quantity, unit, tax_rate,
                  is_active, product_image)
              VALUES
-                (:aid, :name, :category, :description, :price,
+                (:aid, :name, :category, :description, :price, :currency,
                  :stock_quantity, :unit, :tax_rate,
                  :is_active, :product_image)"
         );
@@ -156,6 +163,7 @@ try {
             ':category'       => $category ?: null,
             ':description'    => $description ?: null,
             ':price'          => $price,
+            ':currency'       => $currency,
             ':stock_quantity' => $stockQuantity,
             ':unit'           => $unit,
             ':tax_rate'       => $taxRate,

@@ -70,10 +70,11 @@ if (empty($items)) {
 }
 
 // ── Clean line items ──────────────────────────────────────────
-$ownProductIds = Database::getInstance()
-    ->prepare("SELECT id FROM products WHERE account_id = :aid");
-$ownProductIds->execute([':aid' => $accountId]);
-$ownProductIds = $ownProductIds->fetchAll(PDO::FETCH_COLUMN);
+$ownProductsStmt = Database::getInstance()
+    ->prepare("SELECT id, name FROM products WHERE account_id = :aid");
+$ownProductsStmt->execute([':aid' => $accountId]);
+$ownProducts   = $ownProductsStmt->fetchAll(PDO::FETCH_KEY_PAIR); // id => name
+$ownProductIds = array_keys($ownProducts);
 
 $cleanItems = [];
 foreach ($items as $item) {
@@ -85,6 +86,10 @@ foreach ($items as $item) {
     $itemDiscount = max(0, min((float) ($item['discount'] ?? 0), $rawSubtotal));
     $itemTotal    = round($rawSubtotal - $itemDiscount, 2);
     if ($productId <= 0 || $quantity <= 0 || !in_array($productId, $ownProductIds, true)) continue;
+    // invoice_items.description is NOT NULL — a product with no
+    // description of its own, added without the user typing one in,
+    // must not resolve to '' -> null and crash the whole save.
+    if ($description === '') $description = $ownProducts[$productId];
     $cleanItems[] = [
         'productId'   => $productId,
         'description' => $description,
@@ -153,7 +158,7 @@ try {
         $itemStmt->execute([
             ':invoice_id'  => $invoiceId,
             ':product_id'  => $item['productId'],
-            ':description' => $item['description'] ?: null,
+            ':description' => $item['description'],
             ':quantity'    => $item['quantity'],
             ':unit_price'  => round($item['unitPrice'], 2),
             ':discount'    => round($item['discount'],  2),

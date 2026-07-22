@@ -160,6 +160,8 @@ CREATE TABLE products (
     category     VARCHAR(100)         NULL DEFAULT NULL,
     description  TEXT                 NULL DEFAULT NULL,
     price        DECIMAL(10,2)    NOT NULL DEFAULT 0.00,
+    currency     CHAR(3)          NOT NULL DEFAULT 'USD'
+                                              COMMENT 'ISO 4217 code the price is quoted in',
     stock_quantity INT UNSIGNED   NOT NULL DEFAULT 0,
     product_image VARCHAR(255)        NULL DEFAULT NULL  COMMENT 'relative path under uploads/products/',
     unit         VARCHAR(50)      NOT NULL DEFAULT 'pcs'
@@ -360,9 +362,9 @@ CREATE TABLE payments (
 -- ============================================================
 CREATE TABLE email_logs (
     id              INT UNSIGNED    NOT NULL AUTO_INCREMENT,
-    invoice_id      INT UNSIGNED    NOT NULL,
+    invoice_id      INT UNSIGNED        NULL DEFAULT NULL  COMMENT 'null for emails not tied to an invoice, e.g. new-user welcome emails',
     user_id         INT UNSIGNED    NOT NULL DEFAULT 0     COMMENT 'redundant alias of sent_by, written by cron/send_email',
-    sent_by         INT UNSIGNED    NOT NULL               COMMENT 'user who triggered the send',
+    sent_by         INT                 NULL DEFAULT NULL  COMMENT 'user who triggered the send',
     recipient_email VARCHAR(150)    NOT NULL,
     recipient_name  VARCHAR(150)        NULL DEFAULT NULL,
     subject         VARCHAR(255)    NOT NULL,

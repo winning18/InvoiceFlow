@@ -221,7 +221,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php endif; ?>
                         </td>
                         <td class="fw-semibold">
-                            <?= formatCurrency((float)$p['price']) ?>
+                            <?= formatCurrency((float)$p['price'], $p['currency']) ?>
                         </td>
                         <td>
                             <span class="badge rounded-pill px-3
@@ -255,6 +255,7 @@ require_once __DIR__ . '/../includes/header.php';
                                         "category"       => $p["category"] ?? "",
                                         "description"    => $p["description"] ?? "",
                                         "price"          => $p["price"],
+                                        "currency"       => $p["currency"],
                                         "stock_quantity" => $p["stock_quantity"],
                                         "unit"           => $p["unit"],
                                         "tax_rate"       => $p["tax_rate"],
@@ -382,13 +383,19 @@ require_once __DIR__ . '/../includes/header.php';
 
 
                         <!-- Price -->
-                        <div class="col-6 col-md-4">
+                        <div class="col-12 col-md-8">
                             <label class="form-label fw-medium small"
                                    for="p_price">
                                 Price <span class="text-danger">*</span>
                             </label>
+                            <?php $defaultProductCurrency = getSetting('default_currency', 'USD'); ?>
                             <div class="input-group">
-                                <span class="input-group-text">$</span>
+                                <select id="p_currency" name="currency"
+                                        class="form-select" style="max-width:130px;flex:0 0 auto;">
+                                    <?php foreach (getCurrencyOptions() as $code => $label): ?>
+                                    <option value="<?= e($code) ?>" <?= $defaultProductCurrency === $code ? 'selected' : '' ?>><?= e($code) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
                                 <input type="number" id="p_price" name="price"
                                        class="form-control rounded-end-3"
                                        placeholder="0.00"
@@ -594,6 +601,7 @@ function openEditModal(p) {
     document.getElementById('p_category').value      = p.category;
     document.getElementById('p_desc').value          = p.description;
     document.getElementById('p_price').value         = p.price;
+    document.getElementById('p_currency').value      = p.currency;
     document.getElementById('p_stock').value         = p.stock_quantity;
     document.getElementById('p_tax').value           = p.tax_rate;
     document.getElementById('p_status').value        = p.is_active;
