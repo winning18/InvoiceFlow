@@ -86,6 +86,11 @@ CREATE TABLE users (
     avatar       VARCHAR(255)         NULL DEFAULT NULL  COMMENT 'relative path to uploaded avatar',
     must_change_password TINYINT(1) NOT NULL DEFAULT 0   COMMENT 'forces password reset on next login',
     newsletter_opt_in TINYINT(1)  NOT NULL DEFAULT 0     COMMENT 'opted into marketing newsletter at signup',
+    theme_preference ENUM(
+                         'light',
+                         'dark',
+                         'system'
+                     )                NOT NULL DEFAULT 'system' COMMENT 'UI theme; mirrored into the if_theme cookie for server-side render',
     is_active    TINYINT(1)       NOT NULL DEFAULT 1,
     last_login   TIMESTAMP            NULL DEFAULT NULL,
     created_at   TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP,

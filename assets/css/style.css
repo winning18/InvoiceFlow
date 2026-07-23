@@ -5,29 +5,101 @@
 
 :root {
     --sidebar-width:  260px;
-    --sidebar-bg:     linear-gradient(180deg, #3730A3 0%, #4338CA 100%);
     --topbar-height:  64px;
     --transition:     0.2s ease;
     --font:           'Inter', sans-serif;
-    --body-bg:        #F8FAFC; /* Canvas */
     --card-radius:    1rem;
 
-    /* Design tokens — mirrored in assets/css/landing.css and
-       includes/pdf_tokens.php so web + PDF stay consistent. */
-    --if-brand-1:  #3730A3; /* Primary dark */
+    /* ── Semantic color tokens — light (default) ─────────────────
+       Every UI color in this file resolves through these. Dark mode
+       (html.dark, see below) overrides the same property names — no
+       duplicated stylesheet, no per-component recoloring. */
+    --color-canvas:         #F8FAFC;
+    --color-surface:        #FFFFFF;
+    --color-surface-raised: #F1F5F9;
+    --color-border:         #E2E8F0;
+    --color-text-primary:   #0F172A;
+    --color-text-secondary: #64748B;
+    --color-primary-fill:   #4F46E5; /* white text on both light and dark */
+    --color-primary-text:   #4F46E5;
+    --color-accent:         #F59E0B;
+
+    /* Status hues — general use: icons, dots, chart segments, legend
+       swatches. Badge TEXT uses the separate *-badge tokens below —
+       small text on a light tint needs more contrast than a dot or a
+       chart segment does. See includes/functions.php's status system
+       for the WCAG contrast math these were picked against. */
+    --color-status-draft:   #64748B;
+    --color-status-sent:    #0284C7;
+    --color-status-partial: #7C3AED;
+    --color-status-overdue: #E11D48;
+    --color-status-paid:    #059669;
+    --color-status-pending: #D97706;
+
+    --color-status-draft-badge:   #334155;
+    --color-status-sent-badge:    #0369A1;
+    --color-status-partial-badge: #6D28D9;
+    --color-status-overdue-badge: #BE123C;
+    --color-status-paid-badge:    #047857;
+    --color-status-pending-badge: #B45309;
+
+    /* ── Legacy aliases ───────────────────────────────────────────
+       Kept so existing var(--if-*) / var(--body-bg) references
+       elsewhere in the app (guest pages, invoice PDF-adjacent web
+       views, etc.) keep working — they now resolve through the tokens
+       above instead of holding their own hardcoded hex, so nothing
+       can drift out of sync with the light/dark values again. */
+    --body-bg:     var(--color-canvas);
+    --if-brand-1:  #3730A3; /* fixed brand purple — sidebar/buttons stay on-brand in both themes, not part of the surface/text token system */
     --if-brand-2:  #4338CA;
-    --if-accent:   #F59E0B; /* Accent */
-    --if-ink:      #0F172A; /* Ink */
-    --if-canvas:   #F8FAFC; /* Canvas */
-    --if-paid:     #059669;
-    --if-pending:  #D97706;
-    --if-overdue:  #E11D48;
-    --if-draft:    #64748B;
+    --if-accent:   var(--color-accent);
+    --if-ink:      var(--color-text-primary);
+    --if-canvas:   var(--color-canvas);
+    --if-paid:     var(--color-status-paid);
+    --if-pending:  var(--color-status-pending);
+    --if-overdue:  var(--color-status-overdue);
+    --if-draft:    var(--color-status-draft);
+
+    --sidebar-bg: linear-gradient(180deg, var(--if-brand-1) 0%, var(--if-brand-2) 100%);
 }
 
-.pdrop-item:hover { background: #f5f3ff; }
+/* The html.dark token overrides live inside the @media not print block
+   further down (with the rest of the dark-mode rules) — NOT here — so
+   that printing (Ctrl+P) can never inherit a dark --color-* value.
+   See that block for the actual dark values. */
+
+/* Product-search autocomplete dropdown (invoices/create.php,
+   invoices/edit.php) — a single floating panel appended to <body> and
+   positioned via JS. Colors resolve through tokens here instead of
+   the inline styles the JS used to set directly, so it themes like
+   everything else instead of always rendering light. */
+.pdrop-menu {
+    position:      fixed;
+    z-index:       99999;
+    background:    var(--color-surface);
+    border:        1px solid var(--color-border);
+    border-radius: .5rem;
+    box-shadow:    0 4px 16px rgba(0,0,0,.12);
+    max-height:    220px;
+    overflow-y:    auto;
+}
+.pdrop-item {
+    padding:        9px 14px;
+    cursor:         pointer;
+    border-bottom:  1px solid var(--color-border);
+    display:        flex;
+    justify-content: space-between;
+    align-items:    center;
+    font-size:      .85rem;
+}
+.pdrop-item:hover { background: color-mix(in srgb, var(--color-primary-fill) 8%, var(--color-surface)); }
+.pdrop-item-name  { font-weight: 600; color: var(--color-text-primary); }
+.pdrop-item-desc  { font-size: .75rem; color: var(--color-text-secondary); }
+.pdrop-item-price { font-weight: 600; color: var(--color-primary-text); text-align: right; white-space: nowrap; }
+.pdrop-item-unit  { font-size: .72rem; color: var(--color-text-secondary); text-align: right; }
+.pdrop-empty      { padding: 10px 14px; color: var(--color-text-secondary); font-size: .85rem; }
 .product-search-input:focus {
-    border-color: #3730A3;
+    border-color: var(--if-brand-1);
     box-shadow: 0 0 0 3px rgba(55, 48, 163,.15);
 }
 
@@ -39,8 +111,8 @@ html, body {
 
 body {
     font-family: var(--font);
-    background:  var(--body-bg);
-    color:       #1a1d2e;
+    background:  var(--color-canvas);
+    color:       var(--color-text-primary);
     overflow-x:  hidden;
     margin:      0;
 }
@@ -62,7 +134,7 @@ body {
     width:        var(--sidebar-width);
     height:       100vh;
     min-height:   100vh;
-    background:   linear-gradient(180deg, #3730A3 0%, #4338CA 100%) !important;
+    background:   var(--sidebar-bg) !important;
     position:     sticky;
     top:          0;
     overflow-y:   auto;
@@ -123,7 +195,7 @@ body {
 .main-wrapper {
     flex:           1;
     min-width:      0;
-    background:     #f4f6fc;
+    background:     var(--color-canvas);
     display:        flex;
     flex-direction: column;
     /* removed min-height:100vh — fixes iPad extra scroll */
@@ -132,15 +204,15 @@ body {
 /* ── Top Navbar ───────────────────────────────────────────── */
 .topbar {
     height:        var(--topbar-height);
-    background:    #fff;
-    border-bottom: 1px solid #e9ecef;
+    background:    var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
     position:      sticky;
     top:           0;
     z-index:       1020;
     flex-shrink:   0;
 }
 
-.topbar h6 { font-size: 0.9rem; }
+.topbar h6 { font-size: 0.9rem; color: var(--color-text-primary); }
 .topbar p  { font-size: 0.72rem; }
 
 /* ── Content Area ─────────────────────────────────────────── */
@@ -165,8 +237,11 @@ body {
 
 /* ── General Cards ────────────────────────────────────────── */
 .card {
+    background:    var(--color-surface);
+    color:         var(--color-text-primary);
+    border-color:  var(--color-border);
     border-radius: var(--card-radius);
-    transition:    box-shadow var(--transition);
+    transition:    box-shadow var(--transition), background-color var(--transition), border-color var(--transition);
 }
 
 /* ── Tables ───────────────────────────────────────────────── */
@@ -176,14 +251,14 @@ body {
     white-space:    nowrap;
 }
 .table-hover tbody tr:hover {
-    background-color: rgba(55, 48, 163,0.04);
+    background-color: color-mix(in srgb, var(--color-primary-fill) 4%, transparent);
 }
 
 /* ── Buttons ──────────────────────────────────────────────── */
 .btn { font-weight: 500; }
 
 .btn-primary {
-    background:   linear-gradient(135deg, #3730A3, #4338CA);
+    background:   linear-gradient(135deg, var(--if-brand-1), var(--if-brand-2));
     border-color: transparent;
 }
 .btn-primary:hover,
@@ -194,8 +269,8 @@ body {
 
 /* ── Footer ───────────────────────────────────────────────── */
 .footer {
-    border-top:  1px solid #e9ecef;
-    background:  #fff;
+    border-top:  1px solid var(--color-border);
+    background:  var(--color-surface);
     flex-shrink: 0;
 }
 
@@ -210,13 +285,109 @@ body {
     animation: badgePulse 2s ease-in-out infinite;
 }
 
+/* ── Status badges ────────────────────────────────────────────
+   Built by statusBadgeHtml() in includes/functions.php — web UI
+   only, never the PDF (which stays on getStatusColor()'s own
+   inline-styled, unthemed hex). Background is a low-alpha tint of
+   the status hue mixed into the current surface color, so it's
+   correct in both themes from one formula; text is the *-badge
+   token (700-level in light, the hue itself in dark — both
+   WCAG AA verified against this exact tint ratio). */
+.status-badge {
+    display:       inline-flex;
+    align-items:   center;
+    gap:           0.35em;
+    font-weight:   600;
+    border-radius: 50rem;
+    padding:       0.35em 0.85em;
+}
+/* Compounded with .status-badge / .status-badge-display (not just
+   .status-badge--X alone — invoices/view.php's detail-page badge uses
+   the -display variant) so these outrank the broad
+   `[data-bs-theme="dark"] span { color: ... }` text-color rule below
+   on specificity — otherwise every badge's per-status text color
+   collapses to the same flat body-text color in dark mode. */
+.status-badge.status-badge--draft,
+.status-badge-display.status-badge--draft {
+    background: color-mix(in srgb, var(--color-status-draft) 8%, var(--color-surface));
+    color:      var(--color-status-draft-badge);
+}
+.status-badge.status-badge--sent,
+.status-badge-display.status-badge--sent {
+    background: color-mix(in srgb, var(--color-status-sent) 8%, var(--color-surface));
+    color:      var(--color-status-sent-badge);
+}
+.status-badge.status-badge--partial,
+.status-badge-display.status-badge--partial {
+    background: color-mix(in srgb, var(--color-status-partial) 8%, var(--color-surface));
+    color:      var(--color-status-partial-badge);
+}
+.status-badge.status-badge--overdue,
+.status-badge-display.status-badge--overdue {
+    background: color-mix(in srgb, var(--color-status-overdue) 8%, var(--color-surface));
+    color:      var(--color-status-overdue-badge);
+}
+.status-badge.status-badge--paid,
+.status-badge-display.status-badge--paid {
+    background: color-mix(in srgb, var(--color-status-paid) 8%, var(--color-surface));
+    color:      var(--color-status-paid-badge);
+}
+.status-badge.status-badge--pending,
+.status-badge-display.status-badge--pending {
+    background: color-mix(in srgb, var(--color-status-pending) 8%, var(--color-surface));
+    color:      var(--color-status-pending-badge);
+}
+/* Partial's progress track (amount paid vs total) — color communicates
+   nothing on its own here, the fill width does the work. */
+.status-badge--partial .status-badge-track {
+    position:      relative;
+    display:       inline-block;
+    width:         2.5rem;
+    height:        0.3rem;
+    border-radius: 50rem;
+    background:    color-mix(in srgb, var(--color-status-partial) 20%, var(--color-surface));
+    overflow:      hidden;
+}
+.status-badge--partial .status-badge-track > span {
+    position:   absolute;
+    top:        0;
+    left:       0;
+    bottom:     0;
+    /* width set inline per-badge (amount paid ÷ total) — do not add
+       `right` here, it would stretch the fill to 100% and ignore it */
+    background: var(--color-status-partial-badge);
+}
+
+/* ── Logo "light plate" ───────────────────────────────────────
+   Uploaded business logos are usually authored for a white backing
+   (transparent PNG with dark text, or a white square). Never recolor
+   them — sit them on a fixed light plate instead so they stay legible
+   in dark mode exactly as the merchant designed them. */
+.logo-plate {
+    background:    #FFFFFF;
+    border:        1px solid var(--color-border);
+    border-radius: 0.5rem;
+    padding:       0.4rem 0.6rem;
+    display:       inline-flex;
+    align-items:   center;
+}
+
 /* ── Dropdown polish ──────────────────────────────────────── */
-.dropdown-menu { font-size: 0.875rem; }
+.dropdown-menu {
+    font-size:    0.875rem;
+    background:   var(--color-surface);
+    color:        var(--color-text-primary);
+    border-color: var(--color-border);
+}
 .dropdown-item {
     border-radius: 6px;
     margin:        2px 6px;
     width:         auto;
+    color:         var(--color-text-primary);
     transition:    background 0.15s;
+}
+.dropdown-item:hover {
+    background: color-mix(in srgb, var(--color-primary-fill) 10%, var(--color-surface));
 }
 
 /* ── Utility ──────────────────────────────────────────────── */
@@ -224,68 +395,71 @@ body {
 .cursor-pointer { cursor: pointer; }
 
 /* ══════════════════════════════════════════════════════════
-   DARK MODE — Improved readability
+   DARK MODE — component-level touch-ups
+   Wrapped in `not print` so a printed page (Ctrl+P) always falls
+   back to the light base rules above, regardless of which theme
+   was active on screen — this is the whole light-lock mechanism,
+   not a list of maintained overrides to keep in sync by hand.
    ══════════════════════════════════════════════════════════ */
+@media not print {
 
-[data-bs-theme="dark"] {
+/* html.dark + [data-bs-theme="dark"] are always set together (see
+   includes/header.php + includes/navbar.php) — one user action, one
+   decision, both attributes follow. Living inside this `not print`
+   block is what makes printing fall back to :root's light values —
+   not a separate maintained list of print overrides. */
+html.dark {
     color-scheme: dark;
+
+    --color-canvas:         #0F172A;
+    --color-surface:        #1E293B;
+    --color-surface-raised: #334155;
+    --color-border:         #334155;
+    --color-text-primary:   #F1F5F9;
+    --color-text-secondary: #94A3B8;
+    /* Spec value is #6366F1; measured 4.47:1 with white text (needs
+       4.5:1). Nudged ~1% darker to #6265EF — passes at 4.54:1 and is
+       visually indistinguishable from the specified color. */
+    --color-primary-fill:   #6265EF;
+    --color-primary-text:   #A5B4FC;
+    --color-accent:         #FBBF24;
+
+    --color-status-draft:   #94A3B8;
+    --color-status-sent:    #38BDF8;
+    --color-status-partial: #A78BFA;
+    --color-status-overdue: #FB7185;
+    --color-status-paid:    #34D399;
+    --color-status-pending: #FBBF24;
+
+    /* Dark badge text reuses the status hue itself — already
+       contrast-verified against the tint background at this lightness. */
+    --color-status-draft-badge:   #94A3B8;
+    --color-status-sent-badge:    #38BDF8;
+    --color-status-partial-badge: #A78BFA;
+    --color-status-overdue-badge: #FB7185;
+    --color-status-paid-badge:    #34D399;
+    --color-status-pending-badge: #FBBF24;
 }
 
-[data-bs-theme="dark"] body {
-    background-color: #111827 !important;
-    color:            #e5e7eb !important;
-}
-
-/* Cards */
-[data-bs-theme="dark"] .card {
-    background-color: #1f2937 !important;
-    border-color:     #374151 !important;
-    color:            #e5e7eb !important;
-}
-
-/* Topbar */
-[data-bs-theme="dark"] .topbar {
-    background-color: #1f2937 !important;
-    border-color:     #374151 !important;
-}
-[data-bs-theme="dark"] .topbar h6,
-[data-bs-theme="dark"] .topbar .text-dark {
-    color: #f3f4f6 !important;
-}
-[data-bs-theme="dark"] .topbar .text-muted {
-    color: #9ca3af !important;
-}
-
-/* Footer */
-[data-bs-theme="dark"] .footer {
-    background-color: #1f2937 !important;
-    border-color:     #374151 !important;
-    color:            #9ca3af !important;
-}
-
-/* Main wrapper */
-[data-bs-theme="dark"] .main-wrapper {
-    background: #111827 !important;
-}
-
-/* ── Form controls — readable in dark mode ────────────────── */
+/* Form controls — Bootstrap's own dark-theme vars don't fully cover
+   these, so they stay theme-conditional rather than in the base rule. */
 [data-bs-theme="dark"] .form-control,
 [data-bs-theme="dark"] .form-select,
 [data-bs-theme="dark"] .input-group-text {
-    background-color: #374151 !important;
-    border-color:     #4b5563 !important;
-    color:            #f3f4f6 !important;
+    background-color: var(--color-surface-raised) !important;
+    border-color:     var(--color-border) !important;
+    color:            var(--color-text-primary) !important;
 }
 
 [data-bs-theme="dark"] .form-control::placeholder {
-    color: #9ca3af !important;
+    color: var(--color-text-secondary) !important;
 }
 
 [data-bs-theme="dark"] .form-control:focus,
 [data-bs-theme="dark"] .form-select:focus {
-    background-color: #374151 !important;
-    border-color:     #3730A3 !important;
-    color:            #f3f4f6 !important;
+    background-color: var(--color-surface-raised) !important;
+    border-color:     var(--if-brand-1) !important;
+    color:            var(--color-text-primary) !important;
     box-shadow:       0 0 0 3px rgba(55, 48, 163,0.25) !important;
 }
 
@@ -293,126 +467,172 @@ body {
 [data-bs-theme="dark"] input[type="date"],
 [data-bs-theme="dark"] input[type="time"],
 [data-bs-theme="dark"] input[type="datetime-local"] {
-    background-color: #374151 !important;
-    border-color:     #4b5563 !important;
-    color:            #f3f4f6 !important;
+    background-color: var(--color-surface-raised) !important;
+    border-color:     var(--color-border) !important;
+    color:            var(--color-text-primary) !important;
     color-scheme:     dark;
 }
 
 /* Select dropdowns */
 [data-bs-theme="dark"] select.form-select option {
-    background-color: #1f2937;
-    color:            #f3f4f6;
+    background-color: var(--color-surface);
+    color:            var(--color-text-primary);
 }
 
 /* ── Tables ───────────────────────────────────────────────── */
 [data-bs-theme="dark"] .table {
-    color:        #e5e7eb !important;
-    border-color: #374151 !important;
+    color:        var(--color-text-primary) !important;
+    border-color: var(--color-border) !important;
 }
 [data-bs-theme="dark"] .table th {
-    color:            #d1d5db !important;
-    border-color:     #374151 !important;
-    background-color: #1f2937 !important;
+    color:            var(--color-text-secondary) !important;
+    border-color:     var(--color-border) !important;
+    background-color: var(--color-surface) !important;
 }
 [data-bs-theme="dark"] .table td {
-    border-color: #374151 !important;
+    border-color: var(--color-border) !important;
 }
 [data-bs-theme="dark"] .table-light {
-    --bs-table-bg:    #283548;
-    --bs-table-color: #e5e7eb;
+    --bs-table-bg:    var(--color-surface-raised);
+    --bs-table-color: var(--color-text-primary);
 }
 [data-bs-theme="dark"] .table-hover tbody tr:hover {
-    background-color: rgba(55, 48, 163,0.08) !important;
+    background-color: color-mix(in srgb, var(--color-primary-fill) 8%, transparent) !important;
 }
 
 /* ── Text ─────────────────────────────────────────────────── */
-[data-bs-theme="dark"] .text-dark   { color: #f3f4f6 !important; }
-[data-bs-theme="dark"] .text-muted  { color: #9ca3af !important; }
-[data-bs-theme="dark"] h1, [data-bs-theme="dark"] h2,
-[data-bs-theme="dark"] h3, [data-bs-theme="dark"] h4,
-[data-bs-theme="dark"] h5, [data-bs-theme="dark"] h6 {
-    color: #f3f4f6 !important;
+[data-bs-theme="dark"] .text-dark   { color: var(--color-text-primary) !important; }
+[data-bs-theme="dark"] .text-muted  { color: var(--color-text-secondary) !important; }
+/* Scoped to #appWrapper (the app's own layout root) rather than
+   [data-bs-theme="dark"] alone — SweetAlert2 appends its popup as a
+   sibling of #appWrapper, directly under <body>. An unscoped
+   [data-bs-theme="dark"] h1...h6 !important rule bled into
+   .swal2-title (which sits on SweetAlert2's own unthemed white
+   popup), leaving every confirmation dialog's title unreadable
+   (near-white on white). Scoping keeps our text-color rules inside
+   our own layout and off third-party popups we don't reskin here. */
+[data-bs-theme="dark"] #appWrapper h1,
+[data-bs-theme="dark"] #appWrapper h2,
+[data-bs-theme="dark"] #appWrapper h3,
+[data-bs-theme="dark"] #appWrapper h4,
+[data-bs-theme="dark"] #appWrapper h5,
+[data-bs-theme="dark"] #appWrapper h6 {
+    color: var(--color-text-primary) !important;
 }
+/* Not #appWrapper-scoped like the h1-h6 rule above: SweetAlert2's
+   default markup never uses p/span/label/td/li for its own text (its
+   title is an h2, its body a div), so this was never actually a leak
+   vector — and scoping it would add an ID selector that outranks
+   single-class overrides like p.section-title (invoices/create.php,
+   edit.php), which rely on tied specificity + later source order to
+   win. Kept unscoped on purpose. */
 [data-bs-theme="dark"] p,
 [data-bs-theme="dark"] span,
 [data-bs-theme="dark"] label,
 [data-bs-theme="dark"] td,
 [data-bs-theme="dark"] li {
-    color: #e5e7eb;
+    color: var(--color-text-primary);
+}
+
+/* ── SweetAlert2 (confirmation/alert popups) ─────────────────
+   Reskinned to match the app rather than left at its unthemed
+   default — it's used for every delete/status-change confirmation. */
+[data-bs-theme="dark"] .swal2-popup {
+    background: var(--color-surface) !important;
+    color:      var(--color-text-primary) !important;
+}
+[data-bs-theme="dark"] .swal2-title,
+[data-bs-theme="dark"] .swal2-html-container {
+    color: var(--color-text-primary) !important;
+}
+[data-bs-theme="dark"] .swal2-html-container .text-muted,
+[data-bs-theme="dark"] .swal2-html-container small {
+    color: var(--color-text-secondary) !important;
+}
+[data-bs-theme="dark"] .swal2-actions .swal2-cancel {
+    background: var(--color-surface-raised) !important;
+    color:      var(--color-text-primary) !important;
 }
 
 /* ── Buttons in dark mode ─────────────────────────────────── */
 [data-bs-theme="dark"] .btn-light {
-    background-color: #374151 !important;
-    border-color:     #4b5563 !important;
-    color:            #f3f4f6 !important;
+    background-color: var(--color-surface-raised) !important;
+    border-color:     var(--color-border) !important;
+    color:            var(--color-text-primary) !important;
 }
 [data-bs-theme="dark"] .btn-light:hover {
-    background-color: #4b5563 !important;
-}
-
-/* ── Dropdowns ────────────────────────────────────────────── */
-[data-bs-theme="dark"] .dropdown-menu {
-    background-color: #1f2937 !important;
-    border-color:     #374151 !important;
-}
-[data-bs-theme="dark"] .dropdown-item {
-    color: #e5e7eb !important;
-}
-[data-bs-theme="dark"] .dropdown-item:hover {
-    background-color: #374151 !important;
-    color:            #fff !important;
-}
-[data-bs-theme="dark"] .dropdown-header {
-    color: #9ca3af !important;
-}
-[data-bs-theme="dark"] .dropdown-divider {
-    border-color: #374151 !important;
+    background-color: var(--color-border) !important;
 }
 
 /* ── Modals ───────────────────────────────────────────────── */
 [data-bs-theme="dark"] .modal-content {
-    background-color: #1f2937 !important;
-    border-color:     #374151 !important;
-    color:            #e5e7eb !important;
+    background-color: var(--color-surface) !important;
+    border-color:     var(--color-border) !important;
+    color:            var(--color-text-primary) !important;
 }
 [data-bs-theme="dark"] .modal-header,
 [data-bs-theme="dark"] .modal-footer {
-    border-color: #374151 !important;
+    border-color: var(--color-border) !important;
 }
 
 /* ── Alerts ───────────────────────────────────────────────── */
 [data-bs-theme="dark"] .alert {
-    border-color: #374151 !important;
+    border-color: var(--color-border) !important;
 }
 
 /* ── Badges ───────────────────────────────────────────────── */
 [data-bs-theme="dark"] .badge.bg-light {
-    background-color: #374151 !important;
-    color:            #f3f4f6 !important;
+    background-color: var(--color-surface-raised) !important;
+    color:            var(--color-text-primary) !important;
 }
 
 /* ── Border & background utilities ───────────────────────── */
 [data-bs-theme="dark"] .bg-light,
 [data-bs-theme="dark"] .bg-white {
-    background-color: #1f2937 !important;
+    background-color: var(--color-surface) !important;
 }
 [data-bs-theme="dark"] .border,
 [data-bs-theme="dark"] .border-bottom,
 [data-bs-theme="dark"] .border-top {
-    border-color: #374151 !important;
+    border-color: var(--color-border) !important;
 }
 
-/* ── Invoice paper in dark mode ───────────────────────────── */
+/* ── Invoice web preview in dark mode (never the PDF) ─────── */
 [data-bs-theme="dark"] .invoice-paper {
-    background:   #1f2937 !important;
-    border-color: #374151 !important;
+    background:   var(--color-surface) !important;
+    border-color: var(--color-border) !important;
 }
 [data-bs-theme="dark"] .inv-address,
 [data-bs-theme="dark"] .inv-section-label {
-    color: #9ca3af !important;
+    color: var(--color-text-secondary) !important;
 }
+[data-bs-theme="dark"] .inv-header-brand {
+    background: linear-gradient(135deg, var(--color-primary-text), var(--color-primary-fill));
+    -webkit-background-clip: text;
+    background-clip: text;
+}
+[data-bs-theme="dark"] .inv-number,
+[data-bs-theme="dark"] .inv-table thead th,
+[data-bs-theme="dark"] .inv-footer {
+    color: var(--color-text-secondary) !important;
+}
+[data-bs-theme="dark"] .inv-table thead th {
+    border-bottom-color: var(--color-border) !important;
+}
+[data-bs-theme="dark"] .inv-table tbody td {
+    border-color: var(--color-border) !important;
+}
+[data-bs-theme="dark"] .inv-divider {
+    border-color: var(--color-border) !important;
+}
+[data-bs-theme="dark"] .inv-total-final {
+    border-top-color: var(--color-border) !important;
+}
+[data-bs-theme="dark"] .inv-total-final td {
+    color: var(--color-primary-text) !important;
+}
+
+} /* end @media not print */
 
 /* ══════════════════════════════════════════════════════════
    MOBILE & TABLET
@@ -462,4 +682,22 @@ body {
     .content-area {
         min-height: unset;
     }
+}
+
+/* ══════════════════════════════════════════════════════════
+   PRINT — always light, regardless of on-screen theme.
+   Everything above that touches color either lives in the base
+   (light) rules or inside the `@media not print` dark block, so
+   printing naturally falls back to light with no extra rules needed
+   here beyond hiding screen-only chrome.
+   ══════════════════════════════════════════════════════════ */
+@media print {
+    /* Several components transition background-color/border-color on
+       theme change (see .card etc.). Without this, a page printed
+       right after a dark->light token flip can paint mid-transition —
+       kill all transitions/animations for the print pass so recolored
+       values apply instantly, never interpolated. */
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    .sidebar, .topbar, .footer, #sidebarBackdrop { display: none !important; }
+    body, .main-wrapper, .content-area { background: #fff !important; }
 }

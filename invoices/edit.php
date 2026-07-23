@@ -49,18 +49,18 @@ $pageTitle = 'Edit ' . $inv['invoice_number'];
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <style>
-.invoice-card { background:#fff; border-radius:1rem; box-shadow:0 2px 16px rgba(0,0,0,.07); }
-.section-title { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:#9ca3af; margin-bottom:.75rem; }
+.invoice-card { background:var(--color-surface); color:var(--color-text-primary); border-radius:1rem; box-shadow:0 2px 16px rgba(0,0,0,.07); }
+p.section-title { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--color-text-secondary); margin-bottom:.75rem; }
 .line-item-row td { vertical-align:middle; padding:.5rem .4rem; }
 .line-item-row .form-control { font-size:.85rem; padding:.35rem .6rem; border-radius:.5rem; }
-.totals-box { background:#f8f9ff; border-radius:.75rem; padding:1.25rem 1.5rem; border:1px solid #e8eaf6; }
+.totals-box { background:var(--color-surface-raised); border-radius:.75rem; padding:1.25rem 1.5rem; border:1px solid var(--color-border); }
 .totals-box .row { padding:.3rem 0; }
-.totals-box .grand-total { font-size:1.2rem; font-weight:700; color:#3730A3; border-top:2px solid #e8eaf6; padding-top:.6rem; margin-top:.3rem; }
-.btn-add-row { border:2px dashed #c7d2fe; color:#3730A3; background:#f5f3ff; border-radius:.75rem; font-size:.85rem; transition:all .2s; }
-.btn-add-row:hover { background:#ede9fe; border-color:#3730A3; color:#4f46e5; }
-.remove-row-btn { color:#ef4444; background:none; border:none; cursor:pointer; padding:.25rem .4rem; border-radius:.4rem; transition:background .15s; line-height:1; }
-.remove-row-btn:hover { background:#fee2e2; }
-#itemsTable thead th { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#9ca3af; border-bottom:2px solid #f3f4f6; padding:.5rem .4rem; white-space:nowrap; }
+.totals-box .grand-total { font-size:1.2rem; font-weight:700; color:var(--color-primary-text); border-top:2px solid var(--color-border); padding-top:.6rem; margin-top:.3rem; }
+.btn-add-row { border:2px dashed var(--color-border); color:var(--color-primary-text); background:color-mix(in srgb, var(--color-primary-fill) 6%, var(--color-surface)); border-radius:.75rem; font-size:.85rem; transition:all .2s; }
+.btn-add-row:hover { background:color-mix(in srgb, var(--color-primary-fill) 14%, var(--color-surface)); border-color:var(--color-primary-fill); color:var(--color-primary-text); }
+.remove-row-btn { color:var(--color-status-overdue); background:none; border:none; cursor:pointer; padding:.25rem .4rem; border-radius:.4rem; transition:background .15s; line-height:1; }
+.remove-row-btn:hover { background:color-mix(in srgb, var(--color-status-overdue) 12%, var(--color-surface)); }
+#itemsTable thead th { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--color-text-secondary); border-bottom:2px solid var(--color-border); padding:.5rem .4rem; white-space:nowrap; }
 .product-search-input:focus { border-color:#3730A3; box-shadow:0 0 0 3px rgba(55, 48, 163,.15); }
 </style>
 
@@ -359,9 +359,7 @@ function onProductSearch(input, idx) {
     if (!drop) {
         drop = document.createElement('div');
         drop.id = 'global-pdrop';
-        drop.style.cssText = 'position:fixed;z-index:99999;background:#fff;' +
-            'border:1px solid #e5e7eb;border-radius:.5rem;' +
-            'box-shadow:0 4px 16px rgba(0,0,0,.12);max-height:220px;overflow-y:auto;';
+        drop.className = 'pdrop-menu';
         document.body.appendChild(drop);
     }
 
@@ -371,21 +369,17 @@ function onProductSearch(input, idx) {
     drop.style.width = rect.width + 'px';
 
     if (matches.length === 0) {
-        drop.innerHTML = '<div style="padding:10px 14px;color:#9ca3af;font-size:.85rem;">No products found</div>';
+        drop.innerHTML = '<div class="pdrop-empty">No products found</div>';
     } else {
         drop.innerHTML = matches.map(function(p) {
-            return '<div onmousedown="selectProduct(' + idx + ',' + p.id + ')"' +
-                        ' style="padding:9px 14px;cursor:pointer;border-bottom:1px solid #f3f4f6;' +
-                                'display:flex;justify-content:space-between;align-items:center;font-size:.85rem;"' +
-                        ' onmouseover="this.style.background=\'#f5f3ff\'"' +
-                        ' onmouseout="this.style.background=\'#fff\'">' +
+            return '<div class="pdrop-item" onmousedown="selectProduct(' + idx + ',' + p.id + ')">' +
                     '<div>' +
-                        '<div style="font-weight:600;color:#111827;">' + escHtml(p.name) + '</div>' +
-                        (p.description ? '<div style="font-size:.75rem;color:#9ca3af;">' + escHtml(p.description) + '</div>' : '') +
+                        '<div class="pdrop-item-name">' + escHtml(p.name) + '</div>' +
+                        (p.description ? '<div class="pdrop-item-desc">' + escHtml(p.description) + '</div>' : '') +
                     '</div>' +
-                    '<div style="text-align:right;white-space:nowrap;margin-left:12px;">' +
-                        '<div style="font-weight:600;color:#3730A3;">$' + parseFloat(p.price).toFixed(2) + '</div>' +
-                        '<div style="font-size:.72rem;color:#9ca3af;">' + escHtml(p.unit || 'pcs') + '</div>' +
+                    '<div style="margin-left:12px;">' +
+                        '<div class="pdrop-item-price">$' + parseFloat(p.price).toFixed(2) + '</div>' +
+                        '<div class="pdrop-item-unit">' + escHtml(p.unit || 'pcs') + '</div>' +
                     '</div>' +
                 '</div>';
         }).join('');

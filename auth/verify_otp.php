@@ -21,7 +21,7 @@ $resent        = false;
 
 function loadPendingUser(PDO $db, int $userId): array|false {
     $stmt = $db->prepare("
-        SELECT id, account_id, name, email, role, avatar, must_change_password
+        SELECT id, account_id, name, email, role, avatar, must_change_password, theme_preference
         FROM   users
         WHERE  id = :id AND is_active = 1
         LIMIT  1

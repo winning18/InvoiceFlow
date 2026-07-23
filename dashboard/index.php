@@ -45,6 +45,8 @@ $stmt = $db->prepare("
             i.issue_date,
             i.due_date,
             i.total,
+            i.amount_paid,
+            i.currency,
             i.status,
             c.name AS customer_name
     FROM    invoices  i
@@ -290,7 +292,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <?= formatDate($inv['due_date']) ?>
                         </td>
                         <td class="fw-semibold"><?= formatCurrency((float)$inv['total']) ?></td>
-                        <td><?= statusBadge($inv['status']) ?></td>
+                        <td><?= statusBadgeHtml($inv['status'], (float)$inv['amount_paid'], (float)$inv['total'], $inv['currency']) ?></td>
                         <td class="pe-4">
                             <a href="<?= APP_URL ?>/invoices/view.php?id=<?= (int)$inv['id'] ?>"
                                class="btn btn-sm btn-light rounded-3 me-1" title="View">
@@ -315,6 +317,13 @@ require_once __DIR__ . '/../includes/header.php';
 (function () {
     'use strict';
 
+    // Chart.js draws to <canvas>, which CSS cannot theme — colors are
+    // read from the current token values once, at chart-creation time.
+    const rootStyle = getComputedStyle(document.documentElement);
+    const tok = name => rootStyle.getPropertyValue(name).trim();
+    const gridColor = tok('--color-border');
+    const tickColor = tok('--color-text-secondary');
+
     const revCtx = document.getElementById('revenueChart');
     if (revCtx) {
         new Chart(revCtx, {
@@ -335,8 +344,8 @@ require_once __DIR__ . '/../includes/header.php';
                 scales: {
                     y: {
                         beginAtZero: true,
-                        grid: { color: 'rgba(0,0,0,0.05)' },
-                        ticks: { callback: v => '$' + v.toLocaleString() }
+                        grid: { color: gridColor },
+                        ticks: { color: tickColor, callback: v => '$' + v.toLocaleString() }
                     },
                     x: { grid: { display: false } }
                 }
@@ -346,10 +355,13 @@ require_once __DIR__ . '/../includes/header.php';
 
     const stsCtx = document.getElementById('statusChart');
     if (stsCtx) {
-        // Matches includes/functions.php's getStatusColor() text colors.
         const colorMap = {
-            draft:'#64748B', sent:'#D97706', paid:'#059669',
-            partial:'#D97706', overdue:'#E11D48', cancelled:'#64748B'
+            draft:     tok('--color-status-draft'),
+            sent:      tok('--color-status-sent'),
+            partial:   tok('--color-status-partial'),
+            overdue:   tok('--color-status-overdue'),
+            paid:      tok('--color-status-paid'),
+            cancelled: tok('--color-status-draft'),
         };
         const labels = <?= $chartStatuses ?>;
         new Chart(stsCtx, {
@@ -360,7 +372,7 @@ require_once __DIR__ . '/../includes/header.php';
                     data: <?= $chartCounts ?>,
                     backgroundColor: labels.map(s => colorMap[s] ?? '#999'),
                     borderWidth: 3,
-                    borderColor: '#fff',
+                    borderColor: tok('--color-surface'),
                     hoverOffset: 8,
                 }]
             },

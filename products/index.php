@@ -448,9 +448,9 @@ require_once __DIR__ . '/../includes/header.php';
                             </label>
                             <input type="number" id="p_tax" name="tax_rate"
                                    class="form-control rounded-3"
-                                   placeholder="10.00"
+                                   placeholder=""
                                    step="0.01" min="0" max="100"
-                                   value="10.00">
+                                   value="">
                         </div>
 
 

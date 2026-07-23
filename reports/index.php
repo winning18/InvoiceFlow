@@ -180,9 +180,9 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <style>
-.text-purple{color:#7c3aed!important}.bg-purple{background-color:#7c3aed!important}
+.text-purple{color:#7c3aed!important}.bg-purple{background-color:rgba(124, 58, 237, var(--bs-bg-opacity, 1))!important}
 @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
-.skeleton{background:linear-gradient(90deg,#f0f0f0 25%,#e0e0e0 50%,#f0f0f0 75%);background-size:200% 100%;animation:shimmer 1.5s ease-in-out infinite;}
+.skeleton{background:linear-gradient(90deg,var(--color-surface-raised) 25%,var(--color-border) 50%,var(--color-surface-raised) 75%);background-size:200% 100%;animation:shimmer 1.5s ease-in-out infinite;}
 
 @media print {
   .topbar,.sidebar,.btn,.btn-group,#customRange{display:none!important}
@@ -210,16 +210,26 @@ const fmt    = n => '$' + parseFloat(n||0).toLocaleString('en-US',{minimumFracti
 const fmtPct = n => parseFloat(n||0).toFixed(1) + '%';
 const esc    = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const methodLabels = {cash:'Cash',bank_transfer:'Bank Transfer',credit_card:'Credit Card',paypal:'PayPal',cheque:'Cheque',crypto:'Crypto',other:'Other'};
-// Matches includes/functions.php's getStatusColor() text colors.
+// Chart.js draws to <canvas>, which CSS cannot theme — colors are read
+// from the current CSS token values, so this matches whichever theme
+// rendered the page (see assets/css/style.css's --color-status-* and
+// includes/functions.php's getStatusMeta() for the same palette on the
+// PHP side — status badges elsewhere use that, not this).
+const rootStyle = getComputedStyle(document.documentElement);
+const tok = name => rootStyle.getPropertyValue(name).trim();
 const statusColors = {
-  paid:      '#059669',
-  sent:      '#D97706',
-  partial:   '#D97706',
-  overdue:   '#E11D48',
-  draft:     '#64748B',
-  cancelled: '#64748B',
-  voided:    '#64748B',
+  draft:     tok('--color-status-draft'),
+  sent:      tok('--color-status-sent'),
+  partial:   tok('--color-status-partial'),
+  overdue:   tok('--color-status-overdue'),
+  paid:      tok('--color-status-paid'),
+  cancelled: tok('--color-status-draft'),
+  voided:    tok('--color-status-draft'),
 };
+// Lifecycle order, not alphabetical — see includes/functions.php's
+// getStatusLifecycleOrder() for the PHP-side equivalent.
+const STATUS_ORDER = ['draft','sent','partial','overdue','paid','cancelled','voided'];
+const byStatusOrder = (a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status);
 
 function loadReport() {
   const fd = new FormData();
@@ -282,15 +292,15 @@ function renderCharts(monthly, status) {
       scales:{
         y:{
           beginAtZero:true,
-          ticks:{callback:v=>'$'+(v>=1000?(v/1000).toFixed(0)+'k':v)},
-          grid:{color:'rgba(0,0,0,0.04)'}
+          ticks:{color:tok('--color-text-secondary'),callback:v=>'$'+(v>=1000?(v/1000).toFixed(0)+'k':v)},
+          grid:{color:tok('--color-border')}
         },
-        x:{grid:{display:false}}
+        x:{ticks:{color:tok('--color-text-secondary')},grid:{display:false}}
       }
     }
   });
 
-  const fs = status.filter(s=>s.cnt>0);
+  const fs = status.filter(s=>s.cnt>0).sort(byStatusOrder);
   if (statusChart) statusChart.destroy();
   if (!fs.length) {
     document.getElementById('statusLegend').innerHTML =

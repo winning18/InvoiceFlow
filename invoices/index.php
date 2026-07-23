@@ -95,7 +95,9 @@ foreach ($params as $k => $v) {
 $stmt->execute();
 $invoices = $stmt->fetchAll();
 
-$statuses = ['draft','sent','paid','partial','overdue','cancelled'];
+// Lifecycle order (draft → sent → partial → overdue → paid), not
+// alphabetical — 'cancelled' is a terminal side-state, appended last.
+$statuses = [...getStatusLifecycleOrder(), 'cancelled'];
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -352,7 +354,7 @@ require_once __DIR__ . '/../includes/header.php';
                             ? 'text-danger fw-semibold' : 'text-success' ?>">
                             <?= formatCurrency((float)$inv['balance_due']) ?>
                         </td>
-                        <td><?= statusBadge($inv['status']) ?></td>
+                        <td><?= statusBadgeHtml($inv['status'], (float)$inv['amount_paid'], (float)$inv['total'], $inv['currency']) ?></td>
                         <td class="pe-4">
                             <a href="<?= APP_URL ?>/invoices/view.php?id=<?= $inv['id'] ?>"
                                class="btn btn-sm btn-light rounded-3 me-1"

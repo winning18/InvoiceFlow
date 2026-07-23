@@ -24,7 +24,7 @@
 <!-- Font Awesome JS (for animated icons) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/js/all.min.js" defer></script>
 <!-- InvoiceFlow JS -->
-<script src="<?= APP_URL ?>/assets/js/app.js"></script>
+<script src="<?= rtrim(APP_URL, '/') ?>/assets/js/app.js?v=<?= @filemtime(__DIR__ . '/../assets/js/app.js') ?: 1 ?>"></script>
 
 </body>
 </html>

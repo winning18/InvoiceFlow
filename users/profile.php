@@ -395,6 +395,22 @@ require_once __DIR__ . '/../includes/header.php';
             </label>
           </div>
         </form>
+
+        <hr class="my-3">
+
+        <div class="small fw-semibold mb-2">Theme</div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Theme" id="profileThemeSwitcher">
+          <button type="button" class="btn btn-outline-secondary" data-theme-value="light">
+            <i class="bi bi-sun-fill me-1"></i> Light
+          </button>
+          <button type="button" class="btn btn-outline-secondary" data-theme-value="dark">
+            <i class="bi bi-moon-stars-fill me-1"></i> Dark
+          </button>
+          <button type="button" class="btn btn-outline-secondary" data-theme-value="system">
+            <i class="bi bi-circle-half me-1"></i> System
+          </button>
+        </div>
+        <p class="text-muted x-small mt-2 mb-0">"System" follows your device's light/dark setting.</p>
       </div>
     </div>
 
@@ -496,7 +512,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <style>
 .text-purple { color: #7c3aed !important; }
-.bg-purple   { background-color: #7c3aed !important; }
+.bg-purple   { background-color: rgba(124, 58, 237, var(--bs-bg-opacity, 1)) !important; }
 </style>
 
 <script src="<?= APP_URL ?>/assets/js/password-strength.js"></script>

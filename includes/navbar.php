@@ -35,12 +35,6 @@ if (!isset($pageTitle)) $pageTitle = APP_NAME;
     </a>
     <?php endif; ?>
 
-    <!-- Dark mode toggle -->
-    <button class="btn btn-sm btn-light rounded-3 border"
-            id="darkModeToggle" title="Toggle dark mode">
-        <i class="bi bi-moon-fill" id="darkModeIcon"></i>
-    </button>
-
     <!-- Notifications -->
     <div class="dropdown">
         <button class="btn btn-sm btn-light rounded-3 border position-relative"
@@ -130,6 +124,23 @@ if (!isset($pageTitle)) $pageTitle = APP_NAME;
             </li>
             <li><hr class="dropdown-divider my-1"></li>
             <li>
+                <div class="px-3 py-2">
+                    <div class="x-small text-muted fw-semibold mb-2">Theme</div>
+                    <div class="btn-group btn-group-sm w-100" role="group" aria-label="Theme" id="themeSwitcher">
+                        <button type="button" class="btn btn-outline-secondary" data-theme-value="light" title="Light">
+                            <i class="bi bi-sun-fill"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" data-theme-value="dark" title="Dark">
+                            <i class="bi bi-moon-stars-fill"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" data-theme-value="system" title="Follow system">
+                            <i class="bi bi-circle-half"></i>
+                        </button>
+                    </div>
+                </div>
+            </li>
+            <li><hr class="dropdown-divider my-1"></li>
+            <li>
                 <a href="<?= APP_URL ?>/auth/logout.php"
                    class="dropdown-item small text-danger py-2">
                     <i class="bi bi-box-arrow-right me-2"></i> Sign Out
@@ -181,34 +192,9 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    // Dark Mode
-    const darkBtn  = document.getElementById('darkModeToggle');
-    const darkIcon = document.getElementById('darkModeIcon');
-    const html     = document.documentElement;
-
-    function getTheme() {
-        const attr = html.getAttribute('data-bs-theme');
-        return (attr === 'dark' || attr === 'light') ? attr : 'light';
-    }
-
-    function setTheme(theme) {
-        html.setAttribute('data-bs-theme', theme);
-        localStorage.setItem('theme', theme);
-        if (darkIcon) {
-            darkIcon.className = (theme === 'dark') ? 'bi bi-sun-fill' : 'bi bi-moon-fill';
-        }
-    }
-
-    // Initial sync: use current attribute (set in <head>)
-    setTheme(getTheme());
-
-    if (darkBtn) {
-        darkBtn.addEventListener('click', function () {
-            const current = getTheme();
-            const next    = current === 'dark' ? 'light' : 'dark';
-            setTheme(next);
-        });
-    }
+    // Theme switcher: click handling + persistence is generic and shared
+    // with users/profile.php's copy of this control — see
+    // window.IF_applyTheme in assets/js/app.js.
 
 });
 </script>

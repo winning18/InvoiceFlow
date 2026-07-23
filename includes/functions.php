@@ -224,11 +224,83 @@ if (!function_exists('e')) {
 
     /**
      * Status badge HTML using getStatusColor() above.
+     *
+     * @deprecated for new call sites — this renders a literal inline
+     * style="background:#hex" attribute, which no CSS dark-mode rule
+     * can ever override (inline styles beat any stylesheet selector).
+     * Kept only because it's still called from a couple of places;
+     * new web UI should use statusBadgeHtml() below instead, which is
+     * class-based and themes correctly. This function is NOT used by
+     * PDF or email rendering (those call getStatusColor() directly),
+     * so it's safe to leave as-is rather than risk that surface.
      */
     function statusBadge(string $status): string {
         $sc = getStatusColor($status);
         return '<span class="badge rounded-pill px-3 py-2" style="background:' . e($sc['bg']) . ';color:' . e($sc['text']) . ';">'
              . ucfirst(e($status))
+             . '</span>';
+    }
+
+    /**
+     * ── Web-only status badge system ─────────────────────────────
+     * Separate from getStatusColor()/statusBadge() above on purpose:
+     * those two are shared with PDF and email rendering, which must
+     * never change with the app's theme (hard requirement). Nothing
+     * below this point is called from invoices/pdf.php,
+     * includes/guest_pdf_template.php, or any includes/emails/*.php
+     * template — grep before wiring a new caller to any of these in
+     * from those surfaces.
+     *
+     * Statuses are never encoded by color alone: every badge carries
+     * both an icon and a text label. 'cancelled'/'voided' render with
+     * the same muted treatment as 'draft' — they're terminal, inert
+     * states, not part of the five-stage lifecycle.
+     */
+
+    /** The five-stage invoice lifecycle, in order — never alphabetical. */
+    function getStatusLifecycleOrder(): array {
+        return ['draft', 'sent', 'partial', 'overdue', 'paid'];
+    }
+
+    /**
+     * @return array{class: string, label: string, icon: string}
+     */
+    function getStatusMeta(string $status): array {
+        $map = [
+            'draft'     => ['class' => 'draft',   'label' => 'Draft',     'icon' => 'bi-file-earmark'],
+            'sent'      => ['class' => 'sent',     'label' => 'Sent',      'icon' => 'bi-send'],
+            'partial'   => ['class' => 'partial',  'label' => 'Partial',  'icon' => 'bi-pie-chart'],
+            'overdue'   => ['class' => 'overdue',  'label' => 'Overdue',  'icon' => 'bi-exclamation-triangle'],
+            'paid'      => ['class' => 'paid',     'label' => 'Paid',     'icon' => 'bi-check-circle'],
+            'cancelled' => ['class' => 'draft',    'label' => 'Cancelled','icon' => 'bi-slash-circle'],
+            'voided'    => ['class' => 'draft',    'label' => 'Voided',   'icon' => 'bi-slash-circle'],
+        ];
+        return $map[$status] ?? $map['draft'];
+    }
+
+    /**
+     * Themeable status badge for the web UI — a CSS class instead of
+     * an inline style, so it responds to html.dark like everything
+     * else. Pass $amountPaid/$total for 'partial' so the badge shows
+     * "Partial — 45.00 of 120.00" plus a small progress track, not
+     * just a color: partial is the one status where hue alone tells
+     * the viewer nothing actionable.
+     */
+    function statusBadgeHtml(string $status, ?float $amountPaid = null, ?float $total = null, ?string $currencyCode = null): string {
+        $meta = getStatusMeta($status);
+        $label = e($meta['label']);
+
+        if ($status === 'partial' && $amountPaid !== null && $total !== null && $total > 0) {
+            $pct   = max(0, min(100, ($amountPaid / $total) * 100));
+            $label = 'Partial — ' . e(formatCurrency($amountPaid, $currencyCode)) . ' of ' . e(formatCurrency($total, $currencyCode));
+            return '<span class="status-badge status-badge--' . $meta['class'] . '">'
+                 . '<i class="bi ' . $meta['icon'] . '"></i> ' . $label
+                 . '<span class="status-badge-track"><span style="width:' . round($pct) . '%"></span></span>'
+                 . '</span>';
+        }
+
+        return '<span class="status-badge status-badge--' . $meta['class'] . '">'
+             . '<i class="bi ' . $meta['icon'] . '"></i> ' . $label
              . '</span>';
     }
 
@@ -312,6 +384,44 @@ if (!function_exists('e')) {
     }
 
     /**
+     * ── Theme preference ─────────────────────────────────────────
+     * Three states: 'light' | 'dark' | 'system'. The cookie (not the
+     * DB) is what includes/header.php reads to decide the <html> class
+     * on every request, so the correct theme renders server-side
+     * before any CSS loads — no client-side lookup, no flash. The DB
+     * column (users.theme_preference) is only for cross-device persistence;
+     * completeLogin() copies it into the cookie at sign-in time.
+     */
+    function validThemePreference(string $pref): string {
+        return in_array($pref, ['light', 'dark', 'system'], true) ? $pref : 'system';
+    }
+
+    function setThemeCookie(string $pref): void {
+        setcookie('if_theme', validThemePreference($pref), [
+            'expires'  => time() + (86400 * 400), // ~13 months, browser cap
+            'path'     => '/',
+            'httponly' => false, // the tiny system-preference script needs to read/confirm it client-side
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    /**
+     * 'dark' -> render class="dark" immediately, no flash.
+     * 'light' -> render no class, nothing further to do.
+     * 'system' -> server genuinely cannot know the OS preference; render
+     * no class and let the inline head script (see header.php) add it
+     * synchronously before first paint.
+     */
+    function resolveThemeClass(): string {
+        $pref = validThemePreference($_COOKIE['if_theme'] ?? 'system');
+        return $pref === 'dark' ? 'dark' : '';
+    }
+
+    function currentThemePreference(): string {
+        return validThemePreference($_COOKIE['if_theme'] ?? 'system');
+    }
+
+    /**
      * Finishes authenticating a user who has already passed both the
      * password check and (when applicable) email OTP verification —
      * shared by auth/login_process.php (no OTP configured) and
@@ -330,6 +440,11 @@ if (!function_exists('e')) {
         $_SESSION['user_email']  =       $user['email'];
         $_SESSION['user_role']   =       $user['role'];
         $_SESSION['user_avatar'] = $user['avatar'] ?? null;
+
+        // Mirror the account's saved theme choice into the cookie so a
+        // fresh browser/device renders the right theme from the very
+        // first authenticated page — no flash, no client-side lookup.
+        setThemeCookie($user['theme_preference'] ?? 'system');
 
         // Force password change on first login if required
         if (!empty($user['must_change_password'])) {

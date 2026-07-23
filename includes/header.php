@@ -5,24 +5,38 @@
  */
 if (!isset($pageTitle)) $pageTitle = APP_NAME;
 $subscriptionExpired = !empty($_SESSION['account_id']) && isSubscriptionExpired((int) $_SESSION['account_id']);
+
+// Theme: resolved server-side from the if_theme cookie (see
+// includes/functions.php). 'dark' renders class="dark" immediately —
+// no flash. 'system' can't be resolved server-side (PHP has no reliable
+// signal for the OS preference), so it renders with no class and the
+// inline script below — which runs synchronously before any CSS loads —
+// settles it before first paint instead.
+$themeClass = resolveThemeClass();
+$themePref  = currentThemePreference();
+$bsTheme    = $themeClass === 'dark' ? 'dark' : ($themePref === 'light' ? 'light' : null);
 ?>
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="light">
+<html lang="en" class="<?= e($themeClass) ?>" data-theme-pref="<?= e($themePref) ?>"<?= $bsTheme ? ' data-bs-theme="' . $bsTheme . '"' : '' ?>>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= csrfToken() ?>">
+    <meta name="app-url" content="<?= e(APP_URL) ?>">
     <title><?= e($pageTitle) ?> · <?= APP_NAME ?></title>
 
-<!-- Dark mode: must run before CSS loads -->
+<!-- Theme: only reachable when the server couldn't decide (system
+     preference). Must run before any stylesheet so there is no flash. -->
+<?php if ($themePref === 'system'): ?>
 <script>
-(function() {
-    // Read stored theme or default to light
-    var stored = localStorage.getItem('theme');
-    var theme  = (stored === 'dark' || stored === 'light') ? stored : 'light';
-    document.documentElement.setAttribute('data-bs-theme', theme);
+(function () {
+    var root = document.documentElement;
+    var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    root.classList.toggle('dark', dark);
+    root.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
 })();
 </script>
-
+<?php endif; ?>
 
     <!-- Bootstrap 5 -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -35,7 +49,7 @@ $subscriptionExpired = !empty($_SESSION['account_id']) && isSubscriptionExpired(
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <!-- InvoiceFlow CSS -->
-    <link href="<?= APP_URL ?>/assets/css/style.css" rel="stylesheet">
+    <link href="<?= rtrim(APP_URL, '/') ?>/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../assets/css/style.css') ?: 1 ?>" rel="stylesheet">
 
     <!-- SweetAlert2 -->
     <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
@@ -83,57 +97,3 @@ $subscriptionExpired = !empty($_SESSION['account_id']) && isSubscriptionExpired(
 
         <!-- Page Content -->
         <main class="content-area px-3 px-lg-4 py-4 flex-grow-1">
-
-        <script>
-  (function () {
-    var storageKey = 'invoiceflow-theme';
-    var root = document.documentElement; // <html>
-
-    function applyTheme(theme) {
-      if (!theme) {
-        theme = 'light';
-      }
-      root.setAttribute('data-bs-theme', theme);
-      try {
-        localStorage.setItem(storageKey, theme);
-      } catch (e) {}
-    }
-
-    // On load: read saved theme, fallback to light
-    var savedTheme = null;
-    try {
-      savedTheme = localStorage.getItem(storageKey);
-    } catch (e) {}
-
-    if (!savedTheme) {
-      // No saved preference -> default to light
-      applyTheme('light');
-    } else {
-      applyTheme(savedTheme);
-    }
-
-    // Wire up toggle if present
-    document.addEventListener('DOMContentLoaded', function () {
-      var toggle = document.querySelector('[data-theme-toggle]');
-      if (!toggle) return;
-
-      // Optional: set initial icon/state on the toggle
-      function syncToggle(theme) {
-        // Example: add/remove classes, change icon, etc.
-        // Adjust this part to match your navbar markup.
-        toggle.dataset.currentTheme = theme;
-      }
-
-      syncToggle(root.getAttribute('data-bs-theme') || 'light');
-
-      toggle.addEventListener('click', function () {
-        var current = root.getAttribute('data-bs-theme') || 'light';
-        var next = current === 'dark' ? 'light' : 'dark';
-        applyTheme(next);
-        syncToggle(next);
-      });
-    });
-  })();
-</script>
-
-        </body>          

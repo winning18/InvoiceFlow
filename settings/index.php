@@ -247,8 +247,10 @@ if (($_SESSION['user_role'] ?? '') === 'admin') {
               <div class="border rounded-3 p-3 bg-light" id="businessPreview" style="font-size:13px;">
                 <?php $logo = setting('business_logo'); ?>
                 <?php if ($logo): ?>
-                <img src="<?= APP_URL . '/' . e($logo) ?>" alt="Logo"
-                     style="max-height:50px;max-width:120px;object-fit:contain;margin-bottom:8px;">
+                <span class="logo-plate mb-2">
+                    <img src="<?= APP_URL . '/' . e($logo) ?>" alt="Logo"
+                         style="max-height:50px;max-width:120px;object-fit:contain;">
+                </span>
                 <?php endif; ?>
                 <div class="fw-bold" id="previewName"><?= e(setting('business_name','My Business')) ?></div>
                 <div class="text-muted small" id="previewAddress"><?= e(setting('business_address')) ?></div>
@@ -356,8 +358,10 @@ if (($_SESSION['user_role'] ?? '') === 'admin') {
           <label class="form-label fw-semibold small">Current Logo</label>
           <div class="border rounded-3 p-3 bg-light text-center" style="min-height:80px;">
             <?php if ($logo): ?>
-            <img src="<?= APP_URL . '/' . e($logo) ?>" alt="Business Logo"
-                 style="max-height:80px;max-width:200px;object-fit:contain;">
+            <span class="logo-plate">
+                <img src="<?= APP_URL . '/' . e($logo) ?>" alt="Business Logo"
+                     style="max-height:80px;max-width:200px;object-fit:contain;">
+            </span>
             <?php else: ?>
             <span class="text-muted small">No logo uploaded</span>
             <?php endif; ?>

@@ -59,7 +59,7 @@ if (!filter_var($inputEmail, FILTER_VALIDATE_EMAIL)) {
 
 $db   = Database::getInstance();
 $stmt = $db->prepare(
-    "SELECT id, account_id, name, email, password, role, avatar, must_change_password
+    "SELECT id, account_id, name, email, password, role, avatar, must_change_password, theme_preference
      FROM   users
      WHERE  email     = :email
        AND  is_active = 1

@@ -54,10 +54,6 @@ $lineItems = $items->fetchAll();
 
 $pageTitle = 'Invoice ' . $inv['invoice_number'];
 
-// Status color map — see includes/functions.php's getStatusColor() for the
-// single source of truth shared across web + PDF, account + guest.
-$sc = getStatusColor($inv['status']);
-
 // Allowed next statuses
 $nextStatuses = [
     'draft'     => ['sent', 'cancelled'],
@@ -172,7 +168,7 @@ require_once __DIR__ . '/../includes/header.php';
         padding: 1.5rem !important;
         max-width: 100% !important;
     }
-    .main-wrapper, .sidebar, .topbar, .footer,
+    .sidebar, .topbar, .footer,
     #appWrapper > .main-wrapper > .topbar,
     .content-area > *:not(.invoice-paper-wrap) {
         display: none !important;
@@ -252,7 +248,9 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="row align-items-start mb-4">
         <div class="col d-flex align-items-center gap-3">
             <?php if (getSetting('business_logo')): ?>
-            <img src="<?= e(APP_URL . '/' . getSetting('business_logo')) ?>" alt="Logo" style="height:48px;max-width:140px;object-fit:contain;">
+            <span class="logo-plate">
+                <img src="<?= e(APP_URL . '/' . getSetting('business_logo')) ?>" alt="Logo" style="height:48px;max-width:140px;object-fit:contain;">
+            </span>
             <?php endif; ?>
             <div>
                 <div class="inv-header-brand"><?= e(getSetting('business_name', APP_NAME)) ?></div>
@@ -260,9 +258,21 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </div>
         <div class="col-auto text-end">
-            <span class="inv-status-badge status-badge-display"
-                  style="background:<?= $sc['bg'] ?>;color:<?= $sc['text'] ?>;">
-                <?= strtoupper($inv['status']) ?>
+            <?php
+                // .inv-status-badge's sizing/padding/uppercase is this
+                // page's own bespoke treatment (defined above) — kept
+                // as-is; only the color source changes, via the same
+                // status-badge--X tokens used elsewhere (see
+                // includes/functions.php's getStatusMeta()).
+                $statusMeta  = getStatusMeta($inv['status']);
+                $statusLabel = strtoupper($statusMeta['label']);
+                if ($inv['status'] === 'partial' && (float)$inv['total'] > 0) {
+                    $statusLabel = 'PARTIAL — ' . formatCurrency((float)$inv['amount_paid'], $inv['currency'])
+                                 . ' OF ' . formatCurrency((float)$inv['total'], $inv['currency']);
+                }
+            ?>
+            <span class="inv-status-badge status-badge-display status-badge--<?= e($statusMeta['class']) ?>">
+                <?= e($statusLabel) ?>
             </span>
             <div class="text-muted small mt-2">
                 Issued: <?= formatDate($inv['issue_date']) ?>
@@ -642,9 +652,11 @@ document.getElementById('emailForm').addEventListener('submit', async function(e
       if (data.status && data.status !== '<?= $inv['status'] ?>') {
         const badge = document.querySelector('.status-badge-display');
         if (badge) {
+          // Class-based, not inline style — matches includes/functions.php's
+          // getStatusMeta() class mapping so it themes correctly.
+          const statusClass = { draft:'draft', sent:'sent', partial:'partial', overdue:'overdue', paid:'paid', cancelled:'draft', voided:'draft' }[data.status] || 'draft';
+          badge.className = 'inv-status-badge status-badge-display status-badge--' + statusClass;
           badge.textContent = data.status.toUpperCase();
-          badge.style.background = '#FFFBEB'; // Pending — matches getStatusColor('sent')
-          badge.style.color = '#D97706';
         }
       }
     } else {

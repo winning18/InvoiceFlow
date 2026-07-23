@@ -436,7 +436,7 @@ require_once __DIR__ . '/../includes/header.php';
 <style>
 .text-purple { color: #7c3aed !important; }
 .border-purple { border-color: #7c3aed !important; }
-.bg-purple { background-color: #7c3aed !important; }
+.bg-purple { background-color: rgba(124, 58, 237, var(--bs-bg-opacity, 1)) !important; }
 </style>
 
 <script src="<?= APP_URL ?>/assets/js/password-strength.js"></script>
