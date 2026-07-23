@@ -73,6 +73,7 @@ $currentPage = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
             </a>
         </li>
 
+        <?php if (empty($isSinglePlanAccount)): ?>
         <li class="sidebar-section-label px-2 mt-2 mb-1">
             <span>Analytics</span>
         </li>
@@ -92,6 +93,7 @@ $currentPage = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
         <span class="nav-text">Payments</span>
     </a>
 </li>
+        <?php endif; ?>
 
 
 <li class="sidebar-section-label px-2 mt-2 mb-1">

@@ -32,24 +32,11 @@ $reference = trim($_POST['reference'] ?? '');
 
 $chosen   = null;
 $category = null;
-// Subscription term per plan slug — 'unit' + 'value' fed straight into a
-// DateTime interval, so day-based tiers (7-day) and month-based tiers
-// both compute an exact calendar expiry (not a day-count approximation
-// of "1 month").
-$termSpecs = [
-    'single_7d'   => ['unit' => 'D', 'value' => 7],
-    'single_1m'   => ['unit' => 'M', 'value' => 1],
-    'single_3m'   => ['unit' => 'M', 'value' => 3],
-    'single_6m'   => ['unit' => 'M', 'value' => 6],
-    'single_1y'   => ['unit' => 'M', 'value' => 12],
-    'business_3m' => ['unit' => 'M', 'value' => 3],
-    'business_6m' => ['unit' => 'M', 'value' => 6],
-    'business_1y' => ['unit' => 'M', 'value' => 12],
-];
-$termSpec = $termSpecs[$planSlug] ?? ['unit' => 'M', 'value' => 1];
-
-$expiresAt = new DateTime('today');
-$expiresAt->add(new DateInterval('P' . $termSpec['value'] . $termSpec['unit']));
+// Term length shared with settings/upgrade_verify.php via
+// getPlanExpiryDate() (includes/functions.php) so the two purchase
+// paths can't drift apart.
+$expiresAtStr = getPlanExpiryDate($planSlug);
+$expiresAt    = new DateTime($expiresAtStr);
 
 foreach ($plans as $plan) {
     if (isset($plan['tiers'][$planSlug])) {
@@ -111,8 +98,8 @@ try {
     $currency    = $_SESSION['signup']['currency']     ?? getCurrencyFromCountryCode($countryCode);
 
     $stmt = $db->prepare("
-        INSERT INTO accounts (business_name, country_code, plan_slug, subscription_status, subscription_expires_at)
-        VALUES (:name, :cc, :plan, 'active', :expires)
+        INSERT INTO accounts (business_name, country_code, plan_slug, subscription_status, subscription_expires_at, plan_started_at)
+        VALUES (:name, :cc, :plan, 'active', :expires, NOW())
     ");
     $stmt->execute([
         ':name'    => $signup['full_name'] . "'s Business",

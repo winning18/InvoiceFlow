@@ -66,6 +66,14 @@ $plans     = require __DIR__ . '/../includes/plans.php';
           <div class="text-start border-top pt-3 mt-1">
             <div class="text-muted small fw-semibold text-uppercase mb-2" style="letter-spacing:.05em;">What's included</div>
             <ul class="list-unstyled mb-0">
+              <li class="d-flex align-items-start gap-2 mb-2 small text-muted">
+                <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                <span><?= number_format($tier['invoice_limit']) ?> invoices</span>
+              </li>
+              <li class="d-flex align-items-start gap-2 mb-2 small text-muted">
+                <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                <span><?= number_format($tier['staff_seats']) ?> <?= $key === 'single' ? 'user' : 'staff user' ?> seat<?= $tier['staff_seats'] > 1 ? 's' : '' ?></span>
+              </li>
               <?php foreach ($plan['features'] as $f): ?>
               <li class="d-flex align-items-start gap-2 mb-2 small text-muted">
                 <i class="bi bi-check-circle-fill text-success mt-1"></i> <span><?= e($f) ?></span>

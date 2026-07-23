@@ -12,6 +12,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['success' => false, 'message' => 'Invalid request.']);
     exit;
 }
+if (isSinglePlanAccount((int) $_SESSION['account_id'])) {
+    echo json_encode(['success' => false, 'message' => 'Reports & analytics are a Business plan feature.']);
+    exit;
+}
 
 // JS sends csrf_token (with underscore) — match it here
 if (!verifyCsrf($_POST['csrf_token'] ?? '')) {

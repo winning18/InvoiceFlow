@@ -9,6 +9,11 @@ requireLogin();
 $db        = Database::getInstance();
 $accountId = (int) $_SESSION['account_id'];
 
+if (isSinglePlanAccount($accountId)) {
+    setFlash('warning', 'Payments & analytics are a Business plan feature. Upgrade in Settings to unlock them.');
+    redirect('/dashboard/index.php');
+}
+
 // Pagination
 $perPage = 20;
 $page    = max(1, (int)($_GET['page'] ?? 1));

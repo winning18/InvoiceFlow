@@ -112,19 +112,25 @@ require_once __DIR__ . '/../includes/header.php';
 $currencies = getCurrencyOptions();
 
 // ── Subscription info (admin tab) ───────────────────────────
-$account = null;
+$account  = null;
 $planLabel = null;
+$planTier  = null;
+$invoiceUsage = null;
+$seatUsage    = null;
 if (($_SESSION['user_role'] ?? '') === 'admin') {
     $acctStmt = $db->prepare("SELECT plan_slug, subscription_status, subscription_expires_at FROM accounts WHERE id = :aid");
     $acctStmt->execute([':aid' => $accountId]);
     $account = $acctStmt->fetch();
 
     if ($account && $account['plan_slug']) {
-        $allPlans = require __DIR__ . '/../includes/plans.php';
-        foreach ($allPlans as $category) {
-            if (isset($category['tiers'][$account['plan_slug']])) {
-                $planLabel = $category['label'] . ' — ' . $category['tiers'][$account['plan_slug']]['label'];
-                break;
+        $planTier = getPlanTier($account['plan_slug']);
+        if ($planTier) {
+            $planLabel = $planTier['plan_label'] . ' — ' . $planTier['label'];
+            if (isset($planTier['invoice_limit'])) {
+                $invoiceUsage = ['used' => getInvoiceCountForCurrentTerm($accountId), 'limit' => $planTier['invoice_limit']];
+            }
+            if (isset($planTier['staff_seats'])) {
+                $seatUsage = ['used' => getStaffSeatCount($accountId), 'limit' => $planTier['staff_seats']];
             }
         }
     }
@@ -441,16 +447,52 @@ if (($_SESSION['user_role'] ?? '') === 'admin') {
           <?php endif; ?>
         </div>
 
+        <?php if ($invoiceUsage || $seatUsage): ?>
+        <div class="row g-3 mb-3">
+          <?php if ($invoiceUsage): ?>
+          <div class="col-12">
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="text-muted">Invoices this term</span>
+              <span class="fw-semibold"><?= number_format($invoiceUsage['used']) ?> / <?= number_format($invoiceUsage['limit']) ?></span>
+            </div>
+            <div class="progress" style="height:6px;">
+              <div class="progress-bar <?= $invoiceUsage['used'] >= $invoiceUsage['limit'] ? 'bg-danger' : 'bg-primary' ?>"
+                   style="width: <?= min(100, round($invoiceUsage['used'] / max(1,$invoiceUsage['limit']) * 100)) ?>%"></div>
+            </div>
+          </div>
+          <?php endif; ?>
+          <?php if ($seatUsage): ?>
+          <div class="col-12">
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="text-muted">User seats</span>
+              <span class="fw-semibold"><?= number_format($seatUsage['used']) ?> / <?= number_format($seatUsage['limit']) ?></span>
+            </div>
+            <div class="progress" style="height:6px;">
+              <div class="progress-bar <?= $seatUsage['used'] >= $seatUsage['limit'] ? 'bg-danger' : 'bg-primary' ?>"
+                   style="width: <?= min(100, round($seatUsage['used'] / max(1,$seatUsage['limit']) * 100)) ?>%"></div>
+            </div>
+          </div>
+          <?php endif; ?>
+        </div>
+        <?php endif; ?>
+
         <?php if ($account['subscription_status'] === 'cancelled'): ?>
-        <div class="alert alert-secondary small mb-0">
+        <div class="alert alert-secondary small">
           <i class="bi bi-info-circle me-1"></i>
           Your subscription is cancelled<?= $account['subscription_expires_at'] ? ' and access will end on ' . date('F j, Y', strtotime($account['subscription_expires_at'])) : '' ?>.
         </div>
-        <?php else: ?>
-        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelSubscriptionModal">
-          <i class="bi bi-x-circle me-1"></i> Cancel Plan
-        </button>
         <?php endif; ?>
+
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="<?= APP_URL ?>/settings/upgrade.php" class="btn btn-primary">
+            <i class="bi bi-arrow-up-circle me-1"></i> Upgrade / Change Plan
+          </a>
+          <?php if ($account['subscription_status'] !== 'cancelled'): ?>
+          <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelSubscriptionModal">
+            <i class="bi bi-x-circle me-1"></i> Cancel Plan
+          </button>
+          <?php endif; ?>
+        </div>
       </div>
     </div>
   </div>

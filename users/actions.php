@@ -154,6 +154,13 @@ $loginUrl = APP_URL . '/index.php';
 
 // ── CREATE ────────────────────────────────────────────────────
 if ($action === 'create') {
+    if (isSinglePlanAccount($accountId)) {
+        echo json_encode(['success'=>false,'message'=>'Your plan includes 1 user seat. Upgrade to Business in Settings to add team members.']); exit;
+    }
+    if (isStaffSeatLimitReached($accountId)) {
+        echo json_encode(['success'=>false,'message'=>"You've reached your plan's staff seat limit. Upgrade in Settings for more seats."]); exit;
+    }
+
     $name     = trim($_POST['name']     ?? '');
     $email    = trim($_POST['email']    ?? '');
     $password = trim($_POST['password'] ?? '');

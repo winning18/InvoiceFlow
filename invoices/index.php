@@ -162,6 +162,11 @@ require_once __DIR__ . '/../includes/header.php';
        title="Your subscription has expired — renew to create new invoices">
         <i class="bi bi-exclamation-triangle me-1"></i> Renew to Create
     </a>
+    <?php elseif (!empty($invoiceLimitReached)): ?>
+    <a href="<?= APP_URL ?>/settings/index.php#tabSubscription" class="btn btn-outline-warning rounded-3"
+       title="You've reached your plan's invoice limit — upgrade to create more">
+        <i class="bi bi-arrow-up-circle me-1"></i> Upgrade to Create
+    </a>
     <?php else: ?>
     <a href="<?= APP_URL ?>/invoices/create.php"
        class="btn btn-primary rounded-3">

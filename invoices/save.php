@@ -22,6 +22,10 @@ if (isSubscriptionExpired($accountId)) {
     echo json_encode(['success'=>false,'message'=>'Your subscription has expired. Renew your plan in Settings to create new invoices.']);
     exit;
 }
+if (isInvoiceLimitReached($accountId)) {
+    echo json_encode(['success'=>false,'message'=>"You've reached your plan's invoice limit for this billing term. Upgrade your plan in Settings to create more invoices."]);
+    exit;
+}
 
 // ── Inputs ────────────────────────────────────────────────────
 $userId        = (int)   ($_SESSION['user_id']     ?? 0);

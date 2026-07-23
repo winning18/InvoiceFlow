@@ -4,7 +4,9 @@
  * File: InvoiceFlow/includes/header.php
  */
 if (!isset($pageTitle)) $pageTitle = APP_NAME;
-$subscriptionExpired = !empty($_SESSION['account_id']) && isSubscriptionExpired((int) $_SESSION['account_id']);
+$subscriptionExpired  = !empty($_SESSION['account_id']) && isSubscriptionExpired((int) $_SESSION['account_id']);
+$invoiceLimitReached  = !empty($_SESSION['account_id']) && !$subscriptionExpired && isInvoiceLimitReached((int) $_SESSION['account_id']);
+$isSinglePlanAccount  = !empty($_SESSION['account_id']) && isSinglePlanAccount((int) $_SESSION['account_id']);
 
 // Theme: resolved server-side from the if_theme cookie (see
 // includes/functions.php). 'dark' renders class="dark" immediately —

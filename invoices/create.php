@@ -11,6 +11,10 @@ if (isSubscriptionExpired($accountId)) {
     setFlash('danger', 'Your subscription has expired. Renew your plan in Settings to create new invoices.');
     redirect('/invoices/index.php');
 }
+if (isInvoiceLimitReached($accountId)) {
+    setFlash('danger', "You've reached your plan's invoice limit for this billing term. Upgrade your plan in Settings to create more invoices.");
+    redirect('/invoices/index.php');
+}
 
 $pageTitle     = 'New Invoice';
 $db            = Database::getInstance();

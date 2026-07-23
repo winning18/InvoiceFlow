@@ -54,6 +54,7 @@ CREATE TABLE accounts (
                                  'expired'
                              )             NOT NULL DEFAULT 'active',
     subscription_expires_at  DATE              NULL DEFAULT NULL,
+    plan_started_at          DATETIME          NULL DEFAULT NULL COMMENT 'when plan_slug last changed (signup or upgrade) — invoice-limit counting starts here, see getInvoiceCountForCurrentTerm()',
     reminder_7d_sent         TINYINT(1)    NOT NULL DEFAULT 0 COMMENT 'expiry reminder cron dedup flags',
     reminder_3d_sent         TINYINT(1)    NOT NULL DEFAULT 0,
     reminder_1d_sent         TINYINT(1)    NOT NULL DEFAULT 0,

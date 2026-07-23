@@ -115,7 +115,9 @@ if ($bizLogo) {
 }
 
 // ── Payment URL ───────────────────────────────────────────────
-$paymentUrl   = $isPaid ? '' : getPaymentUrl($invoiceId);
+// Same Business-plan gate as invoices/pdf.php — a single-plan account's
+// emailed invoice shouldn't carry a payment link either.
+$paymentUrl   = ($isPaid || isSinglePlanAccount($accountId)) ? '' : getPaymentUrl($invoiceId);
 
 // ── Generate QR code as base64 PNG data URI for PDF ──────────
 $paymentQrUrl = '';

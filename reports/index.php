@@ -6,6 +6,11 @@
 require_once __DIR__ . '/../config/app.php';
 requireLogin();
 
+if (isSinglePlanAccount((int) $_SESSION['account_id'])) {
+    setFlash('warning', 'Reports & analytics are a Business plan feature. Upgrade in Settings to unlock them.');
+    redirect('/dashboard/index.php');
+}
+
 $pageTitle = 'Reports';
 require_once __DIR__ . '/../includes/header.php';
 ?>

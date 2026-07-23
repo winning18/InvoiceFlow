@@ -42,6 +42,119 @@ if (!function_exists('e')) {
     }
 
     /**
+     * Looks up a tier (e.g. 'single_7d', 'business_3m') in
+     * includes/plans.php and returns it with a 'group' key
+     * ('single'|'business') merged in. Null for an unrecognized or
+     * missing slug — legacy/manually-created accounts have no
+     * plan_slug and are meant to fail OPEN (unrestricted), same as
+     * isSubscriptionExpired() treats a null expiry as "not expired".
+     */
+    function getPlanTier(?string $planSlug): ?array {
+        if (!$planSlug) return null;
+        static $plans = null;
+        $plans ??= require __DIR__ . '/plans.php';
+        foreach ($plans as $group => $plan) {
+            if (isset($plan['tiers'][$planSlug])) {
+                return $plan['tiers'][$planSlug] + ['group' => $group, 'plan_label' => $plan['label']];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The tier for a given account, or null (see getPlanTier()).
+     */
+    function getAccountPlanTier(int $accountId): ?array {
+        $stmt = Database::getInstance()->prepare("SELECT plan_slug FROM accounts WHERE id = :id");
+        $stmt->execute([':id' => $accountId]);
+        return getPlanTier($stmt->fetchColumn() ?: null);
+    }
+
+    /**
+     * True only for a recognized single-user-plan account. Legacy
+     * accounts with no/unknown plan_slug are NOT treated as single —
+     * they fail open and keep whatever access they already had.
+     */
+    function isSinglePlanAccount(int $accountId): bool {
+        $tier = getAccountPlanTier($accountId);
+        return $tier !== null && $tier['group'] === 'single';
+    }
+
+    /**
+     * Invoices created since the account's current plan term started
+     * (accounts.plan_started_at — set at signup and at every upgrade).
+     * Falls back to counting all-time if plan_started_at is unset
+     * (shouldn't happen post-migration, but keeps this safe either way).
+     */
+    function getInvoiceCountForCurrentTerm(int $accountId): int {
+        $stmt = Database::getInstance()->prepare("
+            SELECT COUNT(*) FROM invoices i
+            JOIN accounts a ON a.id = i.account_id
+            WHERE i.account_id = :aid
+              AND (a.plan_started_at IS NULL OR i.created_at >= a.plan_started_at)
+        ");
+        $stmt->execute([':aid' => $accountId]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * True once the account has reached (or passed) its plan tier's
+     * invoice_limit for the current term. False for legacy/unknown
+     * plans (no limit to enforce) — mirrors getPlanTier()'s fail-open
+     * behavior.
+     */
+    function isInvoiceLimitReached(int $accountId): bool {
+        $tier = getAccountPlanTier($accountId);
+        if ($tier === null || !isset($tier['invoice_limit'])) return false;
+        return getInvoiceCountForCurrentTerm($accountId) >= $tier['invoice_limit'];
+    }
+
+    /**
+     * Active (non-deactivated) user seats currently on the account.
+     */
+    function getStaffSeatCount(int $accountId): int {
+        $stmt = Database::getInstance()->prepare(
+            "SELECT COUNT(*) FROM users WHERE account_id = :aid AND is_active = 1"
+        );
+        $stmt->execute([':aid' => $accountId]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * True once the account has reached (or passed) its plan tier's
+     * staff_seats limit. False for legacy/unknown plans.
+     */
+    function isStaffSeatLimitReached(int $accountId): bool {
+        $tier = getAccountPlanTier($accountId);
+        if ($tier === null || !isset($tier['staff_seats'])) return false;
+        return getStaffSeatCount($accountId) >= $tier['staff_seats'];
+    }
+
+    /**
+     * Subscription term length for a plan slug, as a 'Y-m-d' expiry
+     * date computed from today. Shared by auth/signup_verify.php (new
+     * account) and settings/upgrade_verify.php (existing account) so
+     * the two purchase paths can never drift apart on term length.
+     * Day-based for the 7-day tier, calendar-month-based for the rest.
+     */
+    function getPlanExpiryDate(string $planSlug): string {
+        $termSpecs = [
+            'single_7d'   => ['unit' => 'D', 'value' => 7],
+            'single_1m'   => ['unit' => 'M', 'value' => 1],
+            'single_3m'   => ['unit' => 'M', 'value' => 3],
+            'single_6m'   => ['unit' => 'M', 'value' => 6],
+            'single_1y'   => ['unit' => 'M', 'value' => 12],
+            'business_3m' => ['unit' => 'M', 'value' => 3],
+            'business_6m' => ['unit' => 'M', 'value' => 6],
+            'business_1y' => ['unit' => 'M', 'value' => 12],
+        ];
+        $spec = $termSpecs[$planSlug] ?? ['unit' => 'M', 'value' => 1];
+        $expiresAt = new DateTime('today');
+        $expiresAt->add(new DateInterval('P' . $spec['value'] . $spec['unit']));
+        return $expiresAt->format('Y-m-d');
+    }
+
+    /**
      * Password complexity policy shared by every password field in the
      * app (signup, reset, profile change-password, staff creation):
      * 8+ chars, at least one uppercase, one lowercase, one digit, one

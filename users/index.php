@@ -82,6 +82,8 @@ $csrfToken = $_SESSION['csrf_token'];
 
 $pageTitle = 'User Management';
 require_once __DIR__ . '/../includes/header.php';
+
+$seatLimitReached = !$isSinglePlanAccount && isStaffSeatLimitReached($accountId);
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -89,9 +91,21 @@ require_once __DIR__ . '/../includes/header.php';
     <h4 class="mb-0 fw-bold">User Management</h4>
     <p class="text-muted small mb-0">Manage team members and their access levels</p>
   </div>
+  <?php if ($isSinglePlanAccount): ?>
+  <a href="<?= APP_URL ?>/settings/index.php#tabSubscription" class="btn btn-outline-warning rounded-3"
+     title="Your plan includes 1 user seat — upgrade to Business to add team members">
+    <i class="bi bi-arrow-up-circle me-1"></i> Upgrade to Add Users
+  </a>
+  <?php elseif ($seatLimitReached): ?>
+  <a href="<?= APP_URL ?>/settings/index.php#tabSubscription" class="btn btn-outline-warning rounded-3"
+     title="You've reached your plan's staff seat limit — upgrade for more seats">
+    <i class="bi bi-arrow-up-circle me-1"></i> Upgrade for More Seats
+  </a>
+  <?php else: ?>
   <button class="btn btn-primary rounded-3" data-bs-toggle="modal" data-bs-target="#addUserModal">
     <i class="bi bi-person-plus me-1"></i> Add User
   </button>
+  <?php endif; ?>
 </div>
 
 <!-- Stats -->

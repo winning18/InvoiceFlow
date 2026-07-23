@@ -27,6 +27,13 @@ if (!isset($pageTitle)) $pageTitle = APP_NAME;
         <i class="bi bi-exclamation-triangle"></i>
         <span>Renew to Create</span>
     </a>
+    <?php elseif (!empty($invoiceLimitReached)): ?>
+    <a href="<?= APP_URL ?>/settings/index.php#tabSubscription"
+       class="btn btn-sm btn-outline-warning rounded-3 d-none d-md-inline-flex align-items-center gap-1"
+       title="You've reached your plan's invoice limit — upgrade to create more">
+        <i class="bi bi-arrow-up-circle"></i>
+        <span>Upgrade to Create</span>
+    </a>
     <?php else: ?>
     <a href="<?= APP_URL ?>/invoices/create.php"
        class="btn btn-sm btn-primary rounded-3 d-none d-md-inline-flex align-items-center gap-1">

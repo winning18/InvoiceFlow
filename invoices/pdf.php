@@ -77,10 +77,14 @@ $isOverdue = (
 );
 
 // ── Payment token + URL ───────────────────────────────────────
+// Online payment links are a Business-plan feature (see includes/plans.php)
+// — suppressed here for single-plan accounts so neither the PDF preview
+// nor the downloaded file ever includes one, regardless of invoice status.
 $isPaid               = in_array($inv['status'], ['paid', 'cancelled']);
+$hasPaymentLinks       = !isSinglePlanAccount($accountId);
 $inv['payment_token'] = ensurePaymentToken($invoiceId);
-$paymentUrl           = $isPaid ? '' : getPaymentUrl($invoiceId);
-$paymentQrUrl         = $isPaid ? '' : getPaymentQrUrl($invoiceId, 120);
+$paymentUrl           = ($isPaid || !$hasPaymentLinks) ? '' : getPaymentUrl($invoiceId);
+$paymentQrUrl         = ($isPaid || !$hasPaymentLinks) ? '' : getPaymentQrUrl($invoiceId, 120);
 
 ob_start();
 require __DIR__ . '/pdf_template.php';
